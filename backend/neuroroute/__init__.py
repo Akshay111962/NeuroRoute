@@ -1,0 +1,1 @@
+"""NeuroRoute modular monolith."""

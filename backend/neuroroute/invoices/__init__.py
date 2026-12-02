@@ -1,0 +1,1 @@
+"""Financial invoice extraction contracts."""
