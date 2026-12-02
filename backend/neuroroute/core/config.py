@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field
@@ -15,3 +16,14 @@ class Settings(BaseSettings):
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     port: int = Field(default=8000, ge=1, le=65535)
+    pdf_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0, le=50 * 1024 * 1024)
+    pdf_max_pages: int = Field(default=100, gt=0, le=1000)
+    pdf_timeout_seconds: float = Field(default=15, gt=0, le=300)
+    ocr_mode: Literal["auto", "disabled", "force"] = "auto"
+    ocr_model_root: Path = Path(".ocr-models")
+    ocr_device: Literal["cpu", "gpu:0"] = "cpu"
+    ocr_dpi: int = Field(default=300, ge=72, le=600)
+    ocr_max_dimension: int = Field(default=5000, ge=128, le=10000)
+    ocr_max_pixels: int = Field(default=12_000_000, ge=16384, le=30_000_000)
+    ocr_max_pages: int = Field(default=8, ge=1, le=32)
+    ocr_timeout_seconds: float = Field(default=90, gt=0, le=300)

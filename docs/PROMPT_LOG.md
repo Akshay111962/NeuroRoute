@@ -1,5 +1,13 @@
 # Prompt log
 
+## NR-003 — Intelligent OCR and Scanned Document Processing
+
+**Completed** 2026-12-03 · **Verified on CPU**
+
+The [original development prompt](prompts/NR-003.md) is preserved verbatim. It requested a Paddle-independent OCR interface, selective local rendering and inference, compatible page contracts, configurable modes and limits, mocked tests, and one real synthetic invoice check.
+
+Kept the NR-002 native worker and added a document-scoped OCR worker. Verified the Windows CPU dependency set before installation and provisioned the official PP-OCRv6 small model pair. The CPU smoke returned all three printed lines after the runtime received normal user-cache access. Runtime limitations, observations, and verification details are in the [OCR decision](decisions/NR-003-ocr-engine.md) and [implementation status](implementation-status.md).
+
 ## NR-001 — NeuroRoute Project Foundation
 
 **Date** 2026-12-02  
@@ -18,3 +26,11 @@
 ### Task 7 — Public GitHub README
 
 Added the [project README](../README.md) with the product objective, implemented architecture, local setup, API reference, and planned capabilities. Checked its relative links, package layout, environment defaults, and test command against the repository. The backend suite reported 29 passes. The development workflow now calls for README updates when public project details change.
+
+## NR-002 — Financial Document Intake & PDF Processing
+
+**Completed** 2026-12-03 · **Verified**
+
+The request called for native PDF text and metadata extraction with bounded upload and parsing, page-level OCR detection, safe rejection, and synthetic tests. Verified the pypdf 7.2.0 release and its parser configuration against official documentation. Implemented one multipart endpoint in the document module, reused the foundation contracts and settings, and kept invoice logic outside the parser.
+
+The first focused run caught a PDF-fixture API mismatch. The first full run then identified a foundation test whose OpenAPI inventory needed the new route. Corrected both and retained the original health and lifecycle assertions. The final suite passed 49 tests. A loopback request verified the response for mixed digital and image-only pages. OCR, invoice extraction, and subsequent development tasks remain planned. [Implementation status](implementation-status.md) · [PDF decision](decisions/NR-002-pdf-processing.md)

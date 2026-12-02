@@ -9,3 +9,4 @@ dist/
 .env.*
 !.env.example
 /NeuroRoute_Research_Product_Strategy_Blueprint.docx
+/.ocr-models/

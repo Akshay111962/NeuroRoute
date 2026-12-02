@@ -24,5 +24,5 @@ def logging_config(level: str) -> dict:
         "disable_existing_loggers": False,
         "formatters": {"json": {"()": JsonFormatter}},
         "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "json"}},
-        "loggers": {"neuroroute": stream, "uvicorn": stream},
+        "loggers": {"neuroroute": stream, "uvicorn": stream, "python_multipart": stream},
     }

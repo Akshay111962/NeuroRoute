@@ -11,11 +11,22 @@ dependencies = [
     "fastapi==0.139.0",
     "pydantic==2.13.4",
     "pydantic-settings==2.14.2",
+    "pypdf==7.2.0",
+    "python-multipart==0.0.34",
+    "starlette==1.10.0",
+    "anyio==4.14.1",
     "uvicorn==0.50.2",
 ]
 
 [project.optional-dependencies]
-test = ["anyio==4.14.1", "httpx==0.28.1", "pytest==9.1.0"]
+test = ["httpx==0.28.1", "pytest==9.1.0"]
+ocr = [
+    "paddleocr==3.7.0",
+    "paddlepaddle==3.3.1",
+    "pypdfium2==5.15.2",
+    "pillow>=11",
+    "numpy>=1.24,<2.4",
+]
 
 [tool.setuptools.packages.find]
 where = ["backend"]

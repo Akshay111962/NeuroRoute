@@ -28,7 +28,11 @@ async def test_startup_health_and_shutdown(caplog):
                 assert response.status_code == 200
                 assert response.json() == {"status": "ok"}
             schema = (await client.get("/openapi.json")).json()
-            assert set(schema["paths"]) == {"/api/v1/health"}
+            assert set(schema["paths"]) == {"/api/v1/health", "/api/v1/documents/parse"}
+            intake = schema["paths"]["/api/v1/documents/parse"]["post"]["requestBody"]
+            file_schema = intake["content"]["multipart/form-data"]["schema"]
+            assert intake["required"] and file_schema["required"] == ["file"]
+            assert file_schema["properties"]["file"]["format"] == "binary"
     assert caplog.records[-1].event == "application_stopped"
 
 

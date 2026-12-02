@@ -1,5 +1,48 @@
 # Implementation status
 
+## NR-003 · Verified on CPU · 2026-12-03
+
+The existing multipart endpoint now supports automatic, disabled, and forced OCR. Native digital pages can bypass rendering. Candidate pages run through a bounded PDFium/PaddleOCR worker and keep their original page numbers. Results expose the extraction method, OCR outcome, optional text blocks and confidence, source differences, and processing time.
+
+| Status | Scope |
+| --- | --- |
+| Verified | Native bypass, scanned and mixed-page selection, evidence normalization, native fallback, resource cleanup, the full backend suite, and real local CPU inference with PP-OCRv6 small |
+| Implemented but unverified | Optional `gpu:0` device configuration |
+| Planned | Ground-truth evaluation of financial documents, invoice-field extraction, routing, and optimization |
+| In progress / Blocked | None for the CPU implementation |
+
+**Verification.** The initial focused OCR and PDF suite passed 36 cases. Focused regression checks also passed for monetary-text differences, retained results on timeout, and worker startup failure. The complete backend suite ran once on the final code and passed **67 tests in 8.41 seconds**. `pip check` found no broken requirements. A separate real CPU smoke recognized three lines including `Total USD 42.50` in **14.732 seconds end to end**. The local engine reuses initialized models across selected pages in a document. A new request pays startup again.
+
+**Files changed for NR-003.** Added `backend/neuroroute/documents/ocr/` (engine interface, Paddle adapter, renderer, worker, and result assembly), `backend/tests/test_ocr.py`, and the model preparation and smoke tools in `tools/`. Updated the document parser, service and schemas, multipart route, core settings, PDF regression tests, optional dependencies, example environment, and model-cache ignore rule. Updated the README, architecture, status, roadmap, testing strategy, and prompt log. Added the [OCR decision and observed output](decisions/NR-003-ocr-engine.md) and [verbatim NR-003 brief](prompts/NR-003.md).
+
+## NR-002 history · Verified · 2026-12-03
+
+| Status | Current scope |
+| --- | --- |
+| Verified | Multipart PDF intake, native page text and metadata, per-page and document status, configurable limits, deadlines, and temporary-file cleanup |
+| Planned | Invoice-field extraction and evidence evaluation, OCR, model integrations, routing, and optimization |
+| In progress | None |
+| Implemented but unverified | None within the NR-002 acceptance criteria |
+| Blocked | None |
+
+The complete backend suite passed **49 tests in 8.33 seconds** on Windows with Python 3.13.5. This includes all 29 foundation cases and 20 PDF cases. The OpenAPI regression now checks both versioned routes and the multipart file contract. After the route inventory was updated, the isolated regression passed. A separate focused run following editable installation passed all 20 PDF cases in 7.24 seconds, including aggregate output limits and retry after intake saturation.
+
+A real Uvicorn request returned HTTP 200 for a synthetic two-page PDF. It preserved `Total $12.30` on the digital page and flagged the image-only page for OCR. The 1,062-byte upload took 0.737 seconds on loopback, including parser startup. The installed runtime and test dependencies matched every project pin, and `pip check` reported no broken requirements.
+
+The next proposed task is to define reference invoice fields and expected page evidence on synthetic parsed documents. The reusable parser returns text to the caller and stores no document for later retrieval. [Decision, limits, and error codes](decisions/NR-002-pdf-processing.md) · [Example request and result](../README.md#parse-a-pdf)
+
+### NR-002 changed files
+
+| Area | Added | Updated |
+| --- | --- | --- |
+| API and application | `backend/neuroroute/api/documents.py` | `backend/neuroroute/main.py`, `backend/neuroroute/__main__.py` |
+| Document processing | `backend/neuroroute/documents/parser.py`, `service.py`, `errors.py` in the same directory | `backend/neuroroute/documents/schemas.py` |
+| Configuration and dependencies | — | `backend/neuroroute/core/config.py`, `backend/neuroroute/core/logging.py`, `.env.example`, `pyproject.toml` |
+| Tests | `backend/tests/test_pdf_intake.py` | `backend/tests/test_api.py` |
+| Documentation | `docs/decisions/NR-002-pdf-processing.md` | `README.md` and the architecture, implementation status, prompt log, testing strategy, and roadmap in `docs/` |
+
+## Foundation history
+
 **NR-001 · Verified · 2026-12-02**
 
 The initial workspace contained the product strategy blueprint. Inspection found no application source, dependency manifest, configuration, tests, or Git metadata. The blueprint supplied the modular-monolith decision and the distinction between task completion and verified quality. Its SHA-256 digest matched before and after implementation.
@@ -41,4 +84,4 @@ The Windows sandbox prevented asyncio from creating its loopback socket pair. Th
 
 **Task 7 addendum.** Added the root [README](../README.md) as the public project guide. Verified its local links, package layout, configuration defaults, and API route table. The documented Windows test command passed all 29 backend tests in 1.08 seconds.
 
-The runtime currently serves health and API documentation. Document IDs are opaque references. Source evidence and provider measurements are supplied data. Validating a result checks its structure, and evaluating its factual accuracy remains future work. Local verification covered Python 3.13.5; the declared Python minimum is 3.11.
+At the end of NR-001 the runtime served health and API documentation. Document IDs were opaque references. Source evidence and provider measurements were supplied data. Local verification covered Python 3.13.5. The declared Python minimum is 3.11.
