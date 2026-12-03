@@ -1,9 +1,12 @@
+import anyio
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from neuroroute.invoices.schemas import InvoiceExtractionRequest, InvoiceExtractionResult
 from neuroroute.invoices.service import InvoiceInputError, extract_invoice
 from neuroroute.providers.base import InvalidOutput, ProviderUnavailable
+from neuroroute.validation.schemas import ValidationReport, ValidationRequest
+from neuroroute.validation.service import validate_invoice
 
 
 router = APIRouter()
@@ -34,3 +37,17 @@ async def extract(request: Request, body: InvoiceExtractionRequest):
         return error(504, "MODEL_TIMEOUT")
     except InvalidOutput:
         return error(502, "INVALID_MODEL_OUTPUT")
+
+
+@router.post("/invoices/validate", response_model=ValidationReport, tags=["invoices"],
+             responses={404: {"description": "Unknown or expired document"},
+                        413: {"description": "Document exceeds validation limits"}})
+async def validate(request: Request, body: ValidationRequest):
+    document = request.app.state.documents.get(body.document_id)
+    if document is None:
+        return error(404, "DOCUMENT_NOT_FOUND")
+    if document.character_count > 100_000:
+        return error(413, "INPUT_TOO_LARGE")
+    return await anyio.to_thread.run_sync(
+        validate_invoice, body, document, request.app.state.settings.validation_tolerance_minor_units,
+    )

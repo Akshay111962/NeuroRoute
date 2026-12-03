@@ -1,5 +1,11 @@
 # Prompt log
 
+## NR-005 — Financial Validation & Evidence Verification Engine
+
+The [original request](prompts/NR-005.md) calls for independent source checks and conditional arithmetic on the extraction response. Inspection and a 103-test regression run confirmed the existing contracts, recent-document store, and mocked provider path. No extraction contract changes were necessary.
+
+Added a validation module, a versioned endpoint, Babel currency precision, and configurable minor-unit tolerance. Review identified the risk of counting a discount twice. A source-order guard and regression case cover discounts printed before the subtotal. The final backend run passed 145 cases. [Decision, test evidence and Git history](decisions/NR-005-financial-validation.md)
+
 ## NR-004 — AI-Powered Financial Invoice Extraction
 
 The [original request](prompts/NR-004.md) is preserved verbatim. The task adds local structured invoice extraction, deterministic evidence checks, a recent-document lookup, and usage reporting. Inspection found the foundation on main and working PDF/OCR changes outside Git history. The prerequisite commit on the feature branch preserves that work separately. The earlier provider module contained usage metadata only.

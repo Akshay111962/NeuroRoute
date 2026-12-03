@@ -12,6 +12,7 @@ One Python package under `backend/neuroroute` provides a FastAPI service and its
 | `core` | Environment settings, structured logs, shared validation types |
 | `documents` | Document references, native extraction, selective local OCR, page results, and excerpt evidence |
 | `invoices` | Financial contracts, instructions, extraction service, normalization, and evidence checks |
+| `validation` | Invoice evidence, source layout, decimal rules, consistency checks and report aggregation |
 | `execution` | Task identity, lifecycle state, elapsed time, and per-call usage |
 | `providers` | Structured generation protocol, local Ollama adapter, and usage metadata |
 | `costs` | Monetary measurements with a currency and a reported or estimated basis |
@@ -44,6 +45,10 @@ The HTTP extraction service populates every header and each field of an observed
 
 A single provider call proposes fields and their printed literals using numbered source lines. The service validates the JSON, checks citations against the selected pages, normalizes values, and attaches original OCR boxes where available. Task metadata carries character count, elapsed time, and model usage. Cost stays null for local inference. [NR-004 design and limits](decisions/NR-004-structured-invoice-extraction.md)
 
+## Validation boundary
+
+Validation reads the submitted extraction and the cached document. It indexes canonical lines, labels, and table columns once. Only values with passing evidence checks reach the financial rules. A separate report links back to both IDs and retains original excerpts and available box references. The validator uses the shared invoice normalizers, with no provider or OCR invocation. The API runs it in a worker thread. [NR-005 rules](decisions/NR-005-financial-validation.md)
+
 ## HTTP and operational behavior
 
 | Method and path | Behavior |
@@ -52,6 +57,7 @@ A single provider call proposes fields and their printed literals using numbered
 | `GET /api/v1/health` | Same handler under the v1 API prefix, listed in OpenAPI |
 | `POST /api/v1/documents/parse` | Return a fresh document UUID, selected metadata, and ordered page results |
 | `POST /api/v1/invoices/extract` | Resolve a recent parse result in memory and extract fields from canonical page text |
+| `POST /api/v1/invoices/validate` | Check a completed extraction against the same cached document |
 | `GET /openapi.json`, `GET /docs`, `GET /redoc` | Contract discovery and FastAPI documentation |
 
 The health probe checks that the process can respond. It has no downstream dependencies. Start the service with `python -m neuroroute` so Uvicorn uses the project logging configuration. Application and server log records carry a timestamp, severity, and a controlled event name. Request access logs are disabled. The client receives a generic validation, HTTP, or server error. The JSON formatter omits exception text, request contents, and settings.

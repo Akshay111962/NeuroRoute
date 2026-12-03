@@ -6,7 +6,7 @@
 | NR-002 PDF intake | Verified | Bounded PDF upload, native text extraction, page status, and transient processing |
 | NR-003 local OCR | Verified on CPU | Selective scanned-page recognition, evidence blocks, and explicit fallback states |
 | NR-004 invoice extraction | Verified with mocks, live inference blocked | Local structured generation, source evidence, and usage metadata |
-| NR-005 financial validation | Planned | Deterministic checks of printed amounts, taxes, and balances |
+| NR-005 financial validation | Verified on synthetic invoices | Evidence checks, conditional arithmetic, and human review outcomes |
 | Extraction baseline | Planned | Measure a single extraction path against the agreed examples before optimizing cost |
 | Evaluation and measurement | Planned | Record verified outcomes, failed attempts, usage, cost, and elapsed time per task |
 | Optimization | Planned | Compare provider choices against the baseline within quality, reliability, and latency constraints |

@@ -1,5 +1,20 @@
 # Implementation status
 
+## NR-005 · Financial validation · 2026-12-03
+
+| Status | Scope |
+| --- | --- |
+| Verified | NR-001 service and contracts, NR-002 native PDF intake, NR-003 selective OCR tests and NR-004 mocked extraction. All 103 existing tests passed before the change. |
+| Verified | NR-005 evidence, arithmetic, review outcomes and HTTP integration on synthetic data. All 42 focused cases passed. The full suite passed 145 cases in 15.40 s. |
+| Implemented but unverified | NR-004 live extraction and NR-005 behavior on real invoices. NR-003 CPU smoke evidence is historical. GPU remains unverified. |
+| Blocked | Previous live Ollama check lacked a local model and server. NR-005 validation needs neither. |
+| In progress | None |
+| Planned | Reference-set evaluation of missed discrepancies and review rates across invoice layouts. Routing and optimization remain unimplemented. |
+
+[NR-005 decision, limits and file inventory](decisions/NR-005-financial-validation.md) · [API example](../README.md#validate-an-extraction)
+
+Earlier entries describe the state at completion of each milestone.
+
 ## NR-004 · Invoice extraction · 2026-12-03
 
 | Status | Scope |

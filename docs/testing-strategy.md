@@ -13,6 +13,8 @@ To customize settings locally, copy `.env.example` to `.env` in the repository r
 
 ## Coverage
 
+- `test_validation.py` exercises valid and inconsistent synthetic invoices, incomplete and conflicting evidence, OCR coordinates, source row alignment, payment and discount semantics, negative credits, currency precision and rounding. Run `python -m pytest -q backend/tests/test_validation.py` in the project environment. Integration tests pass a mocked extraction response directly to validation and assert that the provider runs only once. A partial invoice requires review. A complete supported fixture passes all checks.
+
 - `test_api.py` exercises FastAPI lifespan events, both health URLs, OpenAPI versioning, and centralized errors. HTTPX's ASGI transport sends requests in process. Error-only routes exist inside the test application.
 - `test_contracts.py` checks document identifiers, complete and partial invoice payloads, field evidence, decimal precision, status, usage, and invalid data. Fixtures use synthetic values.
 - `test_configuration.py` checks defaults, dotenv precedence, setting validation, startup options, and log redaction. Temporary settings and synthetic markers keep the tests independent of developer credentials.

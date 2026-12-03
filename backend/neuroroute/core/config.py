@@ -31,3 +31,4 @@ class Settings(BaseSettings):
     ollama_model: str | None = None
     ollama_port: int = Field(default=11434, ge=1, le=65535)
     ollama_timeout_seconds: float = Field(default=90, gt=0, le=300)
+    validation_tolerance_minor_units: int = Field(default=0, ge=0, le=5)
