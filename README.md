@@ -1,8 +1,8 @@
 # NeuroRoute
 
-NeuroRoute is an AI task execution platform under development. Its goal is to reduce the total cost of completing a task successfully while preserving quality, reliability, and latency. The first planned application is invoice extraction with field-level source evidence.
+NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
-**Current implementation · NR-003 hybrid PDF processing.** The local FastAPI service reads digital text first and can recognize scanned pages with optional, local PaddleOCR models. It returns ordered page text, its source, and OCR evidence when available. Invoice-field extraction, financial validation, LLM calls, routing, and optimization are planned.
+**NR-004 · Local invoice extraction.** The service reads digital PDFs, supports optional OCR, and submits selected pages to a configured local Ollama model. The extraction path has passed mocked integration tests. Live inference and invoice accuracy remain unverified. Financial validation, routing, and optimization are planned.
 
 ## The problem
 
@@ -10,7 +10,7 @@ An invoice can pass a schema check even when the extracted total comes from the 
 
 ## Proposed approach
 
-NeuroRoute will define success for each workload. For invoices, the plan is to check extracted values against reference documents, trace individual fields back to source text, and record missing values explicitly. For example, an invoice that omits tax should produce an unknown tax value. A printed tax of `0.00` should retain that zero.
+NeuroRoute traces observations to printed text and marks missing or ambiguous values explicitly. A printed tax of `0.00` retains its zero. An omitted tax stays unknown. Future evaluation will compare results with reference invoices and check financial relationships.
 
 The longer-term objective is to compare execution strategies using the total cost of all attempts, the number of tasks that meet the quality criteria, and the latency and reliability of each strategy. Keeping those measurements independent of invoice fields will let future agents and industry workloads reuse the same execution model.
 
@@ -55,6 +55,10 @@ Defaults work for local development. To override them, copy [.env.example](.env.
 | `NEUROROUTE_OCR_MAX_PIXELS` | `12000000` | 16384–30000000 pixels per page |
 | `NEUROROUTE_OCR_MAX_PAGES` | `8` | 1–32 OCR pages per document |
 | `NEUROROUTE_OCR_TIMEOUT_SECONDS` | `90` | Positive, up to 300 seconds for the entire OCR worker |
+| `NEUROROUTE_DOCUMENT_TTL_SECONDS` | `600` | 0–3600 seconds. Zero disables retention and ID-based extraction |
+| `NEUROROUTE_OLLAMA_MODEL` | Unset | Installed local text model tag, required only for extraction |
+| `NEUROROUTE_OLLAMA_PORT` | `11434` | 1–65535 on IPv4 loopback |
+| `NEUROROUTE_OLLAMA_TIMEOUT_SECONDS` | `90` | Positive, up to 300 seconds for preflight and inference |
 
 ### Available API endpoints
 
@@ -63,6 +67,7 @@ Defaults work for local development. To override them, copy [.env.example](.env.
 | GET | `/health` | Stable liveness probe |
 | GET | `/api/v1/health` | Same probe under the versioned API, listed in OpenAPI |
 | POST | `/api/v1/documents/parse` | Upload one PDF in the multipart field `file` |
+| POST | `/api/v1/invoices/extract` | Extract from a recent document UUID, optionally selecting pages |
 | GET | `/openapi.json` | Machine-readable API definition |
 | GET | `/docs` | Interactive Swagger UI |
 | GET | `/redoc` | ReDoc API reference |
@@ -91,7 +96,7 @@ The following excerpt shows the original NR-002 response fields for a digital pa
 }
 ```
 
-Pass the returned pages to the next processing step. Each call generates a fresh ID and closes the uploaded file. An encrypted or corrupt PDF returns HTTP 422 with a fixed error code. The [PDF decision record](docs/decisions/NR-002-pdf-processing.md) describes the limits, status rules, and other error responses.
+Keep the returned `document_id` for extraction. Each parse creates a fresh ID and closes the upload. Encrypted or corrupt PDFs return HTTP 422. [PDF limits and error codes](docs/decisions/NR-002-pdf-processing.md)
 
 ### Enable local OCR
 
@@ -107,6 +112,35 @@ Start the service as above. Submit the same multipart `file` field with an optio
 
 Read `pages[].text` for the canonical page text and `extraction_method` for its source. OCR blocks may carry recognition confidence and pixel boxes measured from the rendered image's top-left corner. Look at `ocr_status` and `warnings` for skipped pages, resource limits, or failures. Digital pages continue to work without the OCR extra. A confidence score describes model recognition; invoice accuracy requires independent evaluation. [OCR contract and decision](docs/decisions/NR-003-ocr-engine.md)
 
+### Extract invoice fields locally
+
+1. Install [Ollama](https://ollama.com/download) and an on-device text model supporting structured output and a 16,384-token context. Disable cloud features on the Ollama server with `OLLAMA_NO_CLOUD=1` and restart it. Check installed tags with `ollama list`.
+2. Set `NEUROROUTE_OLLAMA_MODEL` in the project's `.env` to the exact installed tag. Restart NeuroRoute. No API key is required.
+3. Run `.\.venv\Scripts\python.exe tools/smoke_invoice.py` to check a synthetic example. For the HTTP flow, parse an invoice and use its actual ID in [Swagger UI](http://127.0.0.1:8000/docs).
+
+Example request to `POST /api/v1/invoices/extract`. Omit `pages` to include every page.
+
+```json
+{"document_id":"d8f1f530-3102-4e10-8daa-5925ff27d692","pages":[1]}
+```
+
+Illustrative response excerpt for the first page above.
+
+```json
+{
+  "fields": {
+    "total_amount": {"status":"FOUND","value":"12.30","evidence":[{"quote":"Total $12.30","page_number":1}]},
+    "currency": {"status":"AMBIGUOUS","value":null,"evidence":[{"quote":"Total $12.30","page_number":1}]},
+    "tax": {"status":"NOT_FOUND","value":null,"evidence":[]}
+  },
+  "warnings": ["PAGE_SUBSET"]
+}
+```
+
+The response also includes the document ID and execution metadata. Check warnings and original evidence before using a result. A match confirms that the text appeared on the cited page. It cannot guarantee that the model assigned the right meaning.
+
+**Privacy and limits.** Use one local server process. It holds up to eight parsed documents in memory for ten minutes by default, even if no model is configured. Anyone with access to the service and an ID can request extraction. Restart, expiry, or eviction requires a new upload. The adapter sends selected text once to loopback. Use a trusted local Ollama server. Large prompts return HTTP 413 so you can select fewer pages. [Contracts, errors, and limits](docs/decisions/NR-004-structured-invoice-extraction.md)
+
 ## Architecture
 
 NeuroRoute is a modular monolith. The HTTP service starts a short-lived native parser for each PDF and a separate OCR worker only when needed. The invoice and execution contracts can also be imported directly from Python.
@@ -121,9 +155,16 @@ flowchart TB
         Parser --> Pages["Per-page text and status"]
         Parser -->|selected pages| OCR["PDFium and local PaddleOCR"]
         OCR --> Pages
+        Pages --> Recent["Recent documents in memory"]
+        Server --> Extract["Invoice extraction by document ID"]
+        Recent --> Extract
+        Extract --> Ollama["Local Ollama with JSON Schema"]
+        Ollama --> Check["Validate literals against page text"]
+        Recent --> Check
         Server --> Docs["OpenAPI and API documentation"]
     end
     subgraph contracts["Pydantic contracts"]
+        Check --> Invoice
         Invoice["Invoice result"] --> Fields["Invoice fields and line items"]
         Fields -->|can cite| Evidence["Source excerpts and page numbers"]
         Invoice --> Task["Task execution metadata"]
@@ -132,7 +173,7 @@ flowchart TB
     end
 ```
 
-The invoice schema covers invoice number, vendor name, invoice date, currency, subtotal, tax, total amount, and line items. Monetary values use decimals. A task's `completed` status records the end of execution. Determining whether its output is correct requires a workload-specific evaluation. [Architecture and contract examples](docs/architecture.md)
+The invoice contract covers identifiers, dates, parties, taxes, charges, payment balances, and line items. Decimal amounts serialize as strings. Task completion and financial correctness are separate assessments. [Architecture and contracts](docs/architecture.md)
 
 ### Technology stack
 
@@ -142,7 +183,7 @@ The invoice schema covers invoice number, vendor name, invoice date, currency, s
 | Document intake | pypdf, Starlette, python-multipart, AnyIO; optional pypdfium2 and PaddleOCR | Advanced layout analysis |
 | Testing | pytest, HTTPX, AnyIO | Invoice reference cases and workload evaluation |
 | Data and background work | — | PostgreSQL and Redis |
-| AI and agent integrations | Provider-neutral usage and cost schemas | Multiple LLM providers, MCP Python SDK, LangGraph when orchestration is needed |
+| AI and agent integrations | Local Ollama adapter, structured output, evidence checks, usage metadata | Live evaluation, multiple providers, MCP Python SDK, LangGraph when needed |
 | Frontend | — | React and TypeScript |
 
 ### Repository structure
@@ -152,12 +193,12 @@ backend/
   neuroroute/
     __main__.py    # Starts the configured server
     main.py        # FastAPI application factory
-    api/           # Health, multipart PDF intake, and exception handlers
+    api/           # Health, PDF intake, invoice extraction, and exception handlers
     core/          # Settings, logging, shared validation types
     documents/     # PDF parser, selective OCR, worker lifecycle, and evidence
-    invoices/      # Invoice-specific result, fields, and line items
+    invoices/      # Contracts, prompts, evidence, normalization, and extraction
     execution/     # Task state and execution metadata
-    providers/     # Provider usage contract
+    providers/     # Structured provider interface, local Ollama, usage metadata
     costs/         # Cost measurement contract
     routing/       # Reserved for routing policies
     quality/       # Reserved for output evaluation
@@ -166,7 +207,7 @@ backend/
     workflows/     # Reserved for agent orchestration
   tests/           # API, configuration, and contract tests
 docs/              # Architecture, roadmap, verification, and workflow
-tools/             # Local OCR model preparation and synthetic smoke check
+tools/             # OCR model preparation and synthetic OCR and invoice checks
 .env.example
 .gitignore
 pyproject.toml
@@ -181,7 +222,7 @@ From the repository root, run the full suite using the environment created above
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises startup and shutdown, both health URLs, error responses, configuration, log redaction, and schema validation. Tests use synthetic data and in-process HTTP requests. They run without provider credentials, a database, or a worker. [Testing strategy](docs/testing-strategy.md)
+On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the local parser, mocked OCR and Ollama, HTTP flow, redaction, configuration, and contracts. It requires no downloaded models or external services. [Testing strategy](docs/testing-strategy.md)
 
 ## Implementation status and roadmap
 
@@ -190,12 +231,12 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises star
 | Verified | NR-001 foundation | Local service, structured logging, centralized errors, typed contracts, and isolated tests |
 | Verified | NR-002 PDF intake | Native text and metadata, per-page status, upload and parser limits, temporary-file cleanup |
 | Verified | NR-003 local CPU OCR | Selective rendering, PP-OCRv6 small, block evidence, and native fallback |
-| Planned | Invoice acceptance criteria | Define correct field values, missing-value behavior, and acceptable evidence using synthetic invoices |
-| Planned | Extraction baseline | Implement one extraction path and measure it against the reference cases |
+| Implemented, verified with mocks | NR-004 invoice extraction | Local adapter, evidence checks, normalized invoice, and usage metadata. Live model check blocked |
+| Planned | NR-005 financial checks | Compare printed totals and balances using deterministic decimal arithmetic |
 | Planned | Quality and cost evaluation | Associate verified outcomes with attempts, usage, cost, and elapsed time |
 | Planned | Routing and optimization | Compare provider choices against the baseline under quality, reliability, and latency constraints |
 | Planned | Integrations and interface | Add persistence, background processing, MCP tools, agent workflows, and a dashboard as workloads require them |
 
-The verification record covers the foundation, PDF intake, and a local CPU OCR smoke check. Invoice-field accuracy, latency under load, and cost savings await a working extraction baseline. [Implementation status](docs/implementation-status.md) · [Development roadmap](docs/development-roadmap.md)
+The latest suite passed 103 tests. No invoice accuracy, model latency, or cost savings have been established. [Verification record](docs/implementation-status.md) · [Roadmap](docs/development-roadmap.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

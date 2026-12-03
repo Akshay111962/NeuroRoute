@@ -18,4 +18,5 @@ class TaskExecutionMetadata(Contract):
     task_id: UUID
     status: ProcessingStatus
     elapsed_ms: Count | None = None
+    input_characters: Count | None = None
     provider_usage: list[ProviderUsageMetadata] | None = None

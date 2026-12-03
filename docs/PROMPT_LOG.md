@@ -1,5 +1,13 @@
 # Prompt log
 
+## NR-004 — AI-Powered Financial Invoice Extraction
+
+The [original request](prompts/NR-004.md) is preserved verbatim. The task adds local structured invoice extraction, deterministic evidence checks, a recent-document lookup, and usage reporting. Inspection found the foundation on main and working PDF/OCR changes outside Git history. The prerequisite commit on the feature branch preserves that work separately. The earlier provider module contained usage metadata only.
+
+Two symbol-only fixtures initially triggered the empty-text guard. Adding printed context preserved the guard and allowed both currency checks to run. The complete suite passed 103 cases. Live inference remains blocked by the unavailable local model. [Decision and verification](decisions/NR-004-structured-invoice-extraction.md)
+
+Earlier entries describe scope and results at the time of each task.
+
 ## NR-003 — Intelligent OCR and Scanned Document Processing
 
 **Completed** 2026-12-03 · **Verified on CPU**

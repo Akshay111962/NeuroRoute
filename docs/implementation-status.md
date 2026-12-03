@@ -1,5 +1,20 @@
 # Implementation status
 
+## NR-004 · Invoice extraction · 2026-12-03
+
+| Status | Scope |
+| --- | --- |
+| Verified | 67 prior backend tests passed before NR-004. The final suite passed 103 in 10.28 s, including 36 new invoice cases. Dependency checks passed. |
+| Verified with mocks | Local Ollama request format, document lookup, schema validation, normalization, page evidence, model errors, and execution metadata |
+| Implemented but unverified | Structured generation by a real local model and end-to-end model accuracy on digital and scanned invoices |
+| Blocked | No configured local model or responding Ollama server. The synthetic smoke command exited 1 before inference. |
+| In progress | None |
+| Planned | NR-005 deterministic financial validation. Routing and optimization are future work. |
+
+The previous provider module had usage contracts only. NR-004 adds the provider protocol, local adapter, and test double. [Design, changed files, and verification](decisions/NR-004-structured-invoice-extraction.md)
+
+The following entries are historical snapshots. The CPU OCR smoke result below belongs to NR-003. GPU execution remains unverified.
+
 ## NR-003 · Verified on CPU · 2026-12-03
 
 The existing multipart endpoint now supports automatic, disabled, and forced OCR. Native digital pages can bypass rendering. Candidate pages run through a bounded PDFium/PaddleOCR worker and keep their original page numbers. Results expose the extraction method, OCR outcome, optional text blocks and confidence, source differences, and processing time.

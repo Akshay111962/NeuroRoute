@@ -19,6 +19,9 @@ class SourceEvidence(Contract):
 
     quote: Annotated[str, Field(pattern=r"\S")]
     page_number: Annotated[int, Field(strict=True, ge=1)] | None = None
+    bounding_boxes: list[tuple[int, int, int, int]] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class ExtractionStatus(StrEnum):

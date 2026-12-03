@@ -27,3 +27,7 @@ class Settings(BaseSettings):
     ocr_max_pixels: int = Field(default=12_000_000, ge=16384, le=30_000_000)
     ocr_max_pages: int = Field(default=8, ge=1, le=32)
     ocr_timeout_seconds: float = Field(default=90, gt=0, le=300)
+    document_ttl_seconds: int = Field(default=600, ge=0, le=3600)
+    ollama_model: str | None = None
+    ollama_port: int = Field(default=11434, ge=1, le=65535)
+    ollama_timeout_seconds: float = Field(default=90, gt=0, le=300)

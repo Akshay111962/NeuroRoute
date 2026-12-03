@@ -91,7 +91,9 @@ async def parse_document(request: Request, ocr_mode: OcrMode | None = None) -> P
                 raise DocumentRejected(ParseIssue.EMPTY_FILE)
             if upload.size > settings.pdf_max_bytes:
                 raise DocumentRejected(ParseIssue.LIMIT_EXCEEDED)
-            return await anyio.to_thread.run_sync(parse_upload, upload.file, settings, ocr_mode)
+            result = await anyio.to_thread.run_sync(parse_upload, upload.file, settings, ocr_mode)
+            request.app.state.documents.add(result)
+            return result
         finally:
             with anyio.CancelScope(shield=True):
                 await form.close()
