@@ -1,12 +1,13 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
+        populate_by_name=True,
         env_prefix="NEUROROUTE_",
         env_file=".env",
         env_file_encoding="utf-8",
@@ -28,6 +29,13 @@ class Settings(BaseSettings):
     ocr_max_pages: int = Field(default=8, ge=1, le=32)
     ocr_timeout_seconds: float = Field(default=90, gt=0, le=300)
     document_ttl_seconds: int = Field(default=600, ge=0, le=3600)
+    groq_api_key: SecretStr | None = Field(None, validation_alias="GROQ_API_KEY", repr=False)
+    groq_model: str | None = Field(None, validation_alias="GROQ_MODEL")
+    groq_timeout_seconds: float = Field(90, gt=0, le=300)
+    provider_connect_seconds: float = Field(5, gt=0, le=60)
+    provider_concurrency: int = Field(2, ge=1, le=32)
+    invoice_provider: Literal["ollama", "groq"] = Field("ollama", validation_alias="INVOICE_EXTRACTION_PROVIDER")
+    invoice_model: str | None = Field(None, validation_alias="INVOICE_EXTRACTION_MODEL")
     ollama_model: str | None = None
     ollama_port: int = Field(default=11434, ge=1, le=65535)
     ollama_timeout_seconds: float = Field(default=90, gt=0, le=300)

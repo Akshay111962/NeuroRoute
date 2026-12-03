@@ -14,7 +14,7 @@ One Python package under `backend/neuroroute` provides a FastAPI service and its
 | `invoices` | Financial contracts, instructions, extraction service, normalization, and evidence checks |
 | `validation` | Invoice evidence, source layout, decimal rules, consistency checks and report aggregation |
 | `execution` | Task identity, lifecycle state, elapsed time, and per-call usage |
-| `providers` | Structured generation protocol, local Ollama adapter, and usage metadata |
+| `providers` | Shared async execution, registry, Ollama and Groq adapters, usage metadata |
 | `costs` | Monetary measurements with a currency and a reported or estimated basis |
 | `routing` | Reserved for selecting an execution strategy |
 | `quality` | Reserved for evaluating workload outputs |
@@ -44,6 +44,8 @@ The standalone invoice contract still accepts partial records from NR-001, inclu
 The HTTP extraction service populates every header and each field of an observed item. A found value cites at least one literal excerpt from a one-based page. Unknown values carry `NOT_FOUND` with no evidence. Ambiguous values carry `AMBIGUOUS` and their excerpts. Both serialize the value as null. Unknown line items serialize as null. Decimal values serialize as strings, preserving a printed zero.
 
 A single provider call proposes fields and their printed literals using numbered source lines. The service validates the JSON, checks citations against the selected pages, normalizes values, and attaches original OCR boxes where available. Task metadata carries character count, elapsed time, and model usage. Cost stays null for local inference. [NR-004 design and limits](decisions/NR-004-structured-invoice-extraction.md)
+
+`GET /api/v1/providers` reports configuration. `POST /api/v1/inference` and invoice extraction use the same [execution service](decisions/NR-006-provider-architecture.md).
 
 ## Validation boundary
 

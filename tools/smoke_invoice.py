@@ -8,7 +8,7 @@ from neuroroute.core.config import Settings
 from neuroroute.documents.schemas import ParsedDocument, ParsedPage
 from neuroroute.invoices.service import InvoiceInputError, extract_invoice
 from neuroroute.providers.base import InvalidOutput, ProviderUnavailable
-from neuroroute.providers.ollama import LocalOllama
+from neuroroute.main import create_app
 
 
 async def main():
@@ -18,7 +18,9 @@ async def main():
     document = ParsedDocument(document_id=uuid4(), metadata={}, page_count=1, pages=[page],
                               character_count=len(text), status=page.status)
     try:
-        result = await extract_invoice(document, LocalOllama(Settings()))
+        app = create_app(Settings(INVOICE_EXTRACTION_PROVIDER="ollama", INVOICE_EXTRACTION_MODEL=""))
+        async with app.router.lifespan_context(app):
+            result = await extract_invoice(document, app.state.engine)
     except ProviderUnavailable:
         raise SystemExit("Unavailable. Start local Ollama and set NEUROROUTE_OLLAMA_MODEL.") from None
     except (InvalidOutput, InvoiceInputError, TimeoutError) as exc:

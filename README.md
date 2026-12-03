@@ -2,7 +2,7 @@
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
-**NR-005 · Invoice validation.** The local service reads PDFs, supports selective OCR, and extracts invoice fields through a configurable local Ollama adapter. A separate deterministic validator checks page evidence and financial relationships. Verification covers synthetic invoices and mocked inference. Live model accuracy, routing, and optimization remain open.
+**NR-006 · Multi-provider inference.** The local service reads PDFs, supports selective OCR, and extracts invoice fields using local Ollama or explicitly enabled Groq Cloud. A separate deterministic validator checks page evidence and financial relationships. Verification covers synthetic invoices and mocked inference. Live model accuracy, routing, and optimization remain open.
 
 ## The problem
 
@@ -68,6 +68,8 @@ Defaults work for local development. To override them, copy [.env.example](.env.
 | GET | `/health` | Stable liveness probe |
 | GET | `/api/v1/health` | Same probe under the versioned API, listed in OpenAPI |
 | POST | `/api/v1/documents/parse` | Upload one PDF in the multipart field `file` |
+| GET | `/api/v1/providers` | Configuration and default-model capabilities |
+| POST | `/api/v1/inference` | Explicit provider and model inference |
 | POST | `/api/v1/invoices/extract` | Extract from a recent document UUID, optionally selecting pages |
 | POST | `/api/v1/invoices/validate` | Check a completed extraction against the same cached document |
 | GET | `/openapi.json` | Machine-readable API definition |
@@ -141,7 +143,25 @@ Illustrative response excerpt for the first page above.
 
 The response also includes the document ID and execution metadata. Check warnings and original evidence before using a result. A match confirms that the text appeared on the cited page. It cannot guarantee that the model assigned the right meaning.
 
-**Privacy and limits.** Use one local server process. It holds up to eight parsed documents in memory for ten minutes by default, even if no model is configured. Anyone with access to the service and an ID can request extraction. Restart, expiry, or eviction requires a new upload. The adapter sends selected text once to loopback. Use a trusted local Ollama server. Large prompts return HTTP 413 so you can select fewer pages. [Contracts, errors, and limits](docs/decisions/NR-004-structured-invoice-extraction.md)
+**Privacy and limits.** Use one local server process. It holds up to eight parsed documents in memory for ten minutes by default, even if no model is configured. Anyone with access to the service and an ID can request extraction. Restart, expiry, or eviction requires a new upload. The Ollama adapter sends selected text once to loopback. Use a trusted local Ollama server. Large prompts return HTTP 413 so you can select fewer pages. [Contracts, errors, and limits](docs/decisions/NR-004-structured-invoice-extraction.md)
+
+### Choose a provider
+
+Ollama remains the invoice default. To send invoice text to **Groq Cloud**, set `GROQ_API_KEY`, `GROQ_MODEL`, and `INVOICE_EXTRACTION_PROVIDER=groq` in the ignored local environment file and restart. Only use data approved for external processing. `INVOICE_EXTRACTION_MODEL` overrides the selected provider's default. Keep the service on loopback. Anyone with access can invoke enabled providers.
+
+For general inference, send an explicit model and provider to `POST /api/v1/inference`. Example for a configured Groq account.
+
+```json
+{"provider_id":"groq","model_id":"openai/gpt-oss-20b","messages":[{"role":"user","content":"Say hello."}],"max_tokens":256}
+```
+
+Illustrative response excerpt.
+
+```json
+{"provider_id":"groq","model_id":"openai/gpt-oss-20b","content":"Hello!","finish_reason":"stop","structured_output_used":false}
+```
+
+Optional `response_schema` enables independent schema checks. Provider discovery describes configuration without contacting either backend. [Supported models, timeouts and errors](docs/decisions/NR-006-provider-architecture.md)
 
 ### Validate an extraction
 
@@ -194,7 +214,9 @@ flowchart TB
         Pages --> Recent["Recent documents in memory"]
         Server --> Extract["Invoice extraction by document ID"]
         Recent --> Extract
-        Extract --> Ollama["Local Ollama with JSON Schema"]
+        Extract --> Engine["Explicit provider and model"]
+        Server --> Engine
+        Engine --> Ollama["Local Ollama or Groq Cloud"]
         Ollama --> Check["Validate literals against page text"]
         Recent --> Check
         Recent --> Validate["Evidence and financial checks"]
@@ -223,7 +245,7 @@ The invoice contract covers identifiers, dates, parties, taxes, charges, payment
 | Financial validation | Python Decimal, Babel currency precision, deterministic rules | Broader layout and tax support |
 | Testing | pytest, HTTPX, AnyIO | Invoice reference cases and workload evaluation |
 | Data and background work | — | PostgreSQL and Redis |
-| AI and agent integrations | Local Ollama adapter, structured output, evidence checks, usage metadata | Live evaluation, multiple providers, MCP Python SDK, LangGraph when needed |
+| AI and agent integrations | Ollama and Groq adapters, structured output, evidence checks, usage metadata | Live evaluation, MCP Python SDK, LangGraph when needed |
 | Frontend | — | React and TypeScript |
 
 ### Repository structure
@@ -239,7 +261,7 @@ backend/
     invoices/      # Contracts, prompts, evidence, normalization, and extraction
     validation/    # Source checks, financial rules, and validation reports
     execution/     # Task state and execution metadata
-    providers/     # Structured provider interface, local Ollama, usage metadata
+    providers/     # Structured provider interface, Ollama and Groq, usage metadata
     costs/         # Cost measurement contract
     routing/       # Reserved for routing policies
     quality/       # Reserved for output evaluation
@@ -275,9 +297,10 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Implemented, verified with mocks | NR-004 invoice extraction | Local adapter, evidence checks, normalized invoice, and usage metadata. Live model check blocked |
 | Verified on synthetic invoices | NR-005 validation | Page and field checks, conditional decimal calculations, and human review outcomes |
 | Planned | Quality and cost evaluation | Associate verified outcomes with attempts, usage, cost, and elapsed time |
+| Verified with mocks | NR-006 inference | Two async providers, explicit selection, independent schema checks |
 | Planned | Routing and optimization | Compare provider choices against the baseline under quality, reliability, and latency constraints |
 | Planned | Integrations and interface | Add persistence, background processing, MCP tools, agent workflows, and a dashboard as workloads require them |
 
-The latest suite passed 145 tests. Real invoice accuracy, model latency, and cost savings remain unmeasured. [Verification record](docs/implementation-status.md) · [Roadmap](docs/development-roadmap.md)
+The latest suite passed 155 tests. Real invoice accuracy, model latency, and cost savings remain unmeasured. [Verification record](docs/implementation-status.md) · [Roadmap](docs/development-roadmap.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

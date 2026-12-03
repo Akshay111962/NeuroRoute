@@ -1,5 +1,9 @@
 # Prompt log
 
+## NR-006 · Multi-provider execution
+
+[Original request](prompts/NR-006.md). Extended invoice generation with explicit asynchronous provider selection and added inference and discovery endpoints. Fixed async Groq response parsing and retested all 155 cases. [Decision](decisions/NR-006-provider-architecture.md)
+
 ## NR-005 — Financial Validation & Evidence Verification Engine
 
 The [original request](prompts/NR-005.md) calls for independent source checks and conditional arithmetic on the extraction response. Inspection and a 103-test regression run confirmed the existing contracts, recent-document store, and mocked provider path. No extraction contract changes were necessary.

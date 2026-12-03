@@ -1,5 +1,9 @@
 # Implementation status
 
+## NR-006 · Verified with mocks
+
+155 backend tests passed, including 10 provider cases. Live inference is blocked by unavailable local Ollama and missing Groq credentials. Earlier entries are historical. [Decision and verification](decisions/NR-006-provider-architecture.md)
+
 ## NR-005 · Financial validation · 2026-12-03
 
 | Status | Scope |

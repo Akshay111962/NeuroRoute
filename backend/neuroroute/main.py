@@ -5,11 +5,14 @@ from contextlib import asynccontextmanager
 from anyio import CapacityLimiter
 from fastapi import FastAPI
 
-from neuroroute.api import documents, health, invoices
+from neuroroute.api import documents, health, inference, invoices
 from neuroroute.api.errors import register_exception_handlers
 from neuroroute.core.config import Settings
 from neuroroute.documents.errors import DocumentRejected
 from neuroroute.documents.store import DocumentStore
+from neuroroute.providers.base import ProviderError
+from neuroroute.providers.groq import GroqCloud
+from neuroroute.providers.registry import ExecutionService
 from neuroroute.providers.ollama import LocalOllama
 
 
@@ -23,6 +26,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         app.state.documents.clear()
+        await app.state.engine.close()
         logger.info("Application stopped", extra={"event": "application_stopped"})
 
 
@@ -38,7 +42,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings or Settings()
     app.state.pdf_slots = CapacityLimiter(2)
     app.state.documents = DocumentStore(app.state.settings.document_ttl_seconds)
-    app.state.provider = LocalOllama(app.state.settings)
+    app.state.engine = ExecutionService(app.state.settings, {
+        "ollama": LocalOllama(app.state.settings), "groq": GroqCloud(app.state.settings),
+    })
+    app.state.provider = app.state.engine
+    app.add_exception_handler(ProviderError, inference.provider_error)
+    app.include_router(inference.router, prefix="/api/v1")
     app.add_exception_handler(DocumentRejected, documents.document_error)
     app.include_router(health.router, include_in_schema=False)
     app.include_router(health.router, prefix="/api/v1")

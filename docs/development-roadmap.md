@@ -1,5 +1,7 @@
 # Development roadmap
 
+NR-006 adds explicit Ollama and Groq execution. Mocked integration is verified. Live evaluation and routing remain planned.
+
 | Stage | Status | Deliverable |
 | --- | --- | --- |
 | NR-001 foundation | See [implementation status](implementation-status.md) | Module boundaries, contracts, local service, and isolated verification |
