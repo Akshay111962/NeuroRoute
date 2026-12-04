@@ -17,6 +17,7 @@ class Verdict:
     accepted: bool
     recoverable: bool
     result: object
+    validation_ms: float | None = None
 
 
 def now():
@@ -84,6 +85,8 @@ async def run(task, policy, catalog, engine, validate: Callable[[Completion], Ve
             observed = cost(model, reply.input_tokens, reply.output_tokens,
                             reply.metadata.get("model_time_ms"), cached)
             attempt.update(provider_outcome="completed", input_tokens=reply.input_tokens,
+                           load_ms=reply.metadata.get("load_ms"), decode_ms=reply.metadata.get("decode_ms"),
+                           prefill_ms=reply.metadata.get("prefill_ms"),
                            output_tokens=reply.output_tokens, cached_tokens=cached, observed_cost=observed,
                            provider_latency_ms=reply.latency_ms, provider_request_id=reply.provider_request_id)
             if observed is not None:
@@ -97,8 +100,13 @@ async def run(task, policy, catalog, engine, validate: Callable[[Completion], Ve
                                 response_schema=task.response_schema)
             with anyio.fail_after(max(0, deadline - perf_counter())):
                 reply = await engine.execute(request, observe=observe, before_call=before_call)
-                verdict = await anyio.to_thread.run_sync(validate, reply, abandon_on_cancel=True)
+                validation_start = perf_counter()
+                try:
+                    verdict = await anyio.to_thread.run_sync(validate, reply, abandon_on_cancel=True)
+                finally:
+                    attempt["quality_gate_ms"] = (perf_counter() - validation_start) * 1000
                 result = verdict.result
+                attempt["validation_ms"] = verdict.validation_ms
                 trace["result_attempt_id"] = attempt["attempt_id"]
                 trace["validation_status"] = attempt["validation_outcome"] = verdict.status
                 status = "ACCEPTED" if verdict.accepted else "REVIEW_REQUIRED"

@@ -1,5 +1,11 @@
 # Implementation status
 
+## NR-008 · Verified offline · 2026-12-04
+
+13 focused tests passed in 12.73 s. All 192 backend tests passed in 35.08 s. Dependency checks and offline rescoring passed. Verified synthetic generation, local CPU OCR, mocked strategy comparison and independent scoring. Live model quality, billed costs, hardware efficiency and external dataset performance remain unverified. DocILE requires authorization. [Pilot results](decisions/NR-008-benchmarking-and-cost-intelligence.md)
+
+Earlier entries describe scope and verification at their respective milestones.
+
 ## NR-007 · Verified with mocks
 
 34 focused tests passed in 6.60 s. The full backend passed 179 in 29.94 s. Dependency checks passed. One synthetic two-model decision took 582 µs excluding inference and validation. No live model or billing measurements were obtained. Local Ollama refused the connection and no Groq credential was configured. Prior entries are historical. [Policy and limits](decisions/NR-007-routing-and-escalation.md)

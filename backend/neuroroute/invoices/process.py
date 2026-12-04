@@ -21,7 +21,7 @@ class ProcessRequest(Contract):
     max_tokens: int = Field(4096, gt=0, le=8192, strict=True)
 
 
-async def process(document, body, catalog, engine, tolerance):
+async def process(document, body, catalog, engine, tolerance, *, on_prediction=None):
     issue = None
     task = Task(workload="invoice", messages=[], response_schema=SCHEMA, max_tokens=body.max_tokens,
                 local_only=body.local_only)
@@ -56,13 +56,17 @@ async def process(document, body, catalog, engine, tolerance):
                              perf_counter() - reply.latency_ms / 1000)
         except InvoiceInputError:
             raise InvalidOutput() from None
+        validation_start = perf_counter()
         report = validate_invoice(invoice, document, tolerance)
+        validation_ms = (perf_counter() - validation_start) * 1000
+        if on_prediction is not None:
+            on_prediction(str(reply.request_id), invoice.fields)
         # Arithmetic failures use verified printed operands. Re-reading cannot repair the document.
         contradiction = any(c.check_type == "financial" and c.status == "FAIL" for c in report.checks)
         repairable = (bool(invoice.warnings) or len(invoice.fields.line_items or []) != len(source.rows)
                       or any(c.check_type == "evidence" and c.status != "PASS"
                              or c.check_id.startswith("alignment:") for c in report.checks))
         return Verdict(report.outcome, report.outcome == "VERIFIED", repairable and not contradiction,
-                       dict(invoice=invoice, validation=report))
+                       dict(invoice=invoice, validation=report), validation_ms)
 
     return await run(task, body.policy, catalog, engine, validate)

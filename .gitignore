@@ -13,3 +13,5 @@ dist/
 *.pdf
 /private-invoices/
 /routing.local.json
+/artifacts/
+/data/benchmark/

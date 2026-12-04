@@ -1,5 +1,9 @@
 # Prompt log
 
+## NR-008 · Benchmarking and cost intelligence
+
+[Complete request](prompts/NR-008.md). Confirmed the clean NR-007 base a432dc5 on GitHub. Added independent answer keys and a paired benchmark client with offline scoring. The experiment used real PDF parsing and selective CPU OCR, scripted responses and fixture prices. The baseline was fixed before the test run. No live inference or restricted dataset access occurred. [Methods, results and limitations](decisions/NR-008-benchmarking-and-cost-intelligence.md)
+
 ## NR-007 · Cost-aware routing
 
 [Complete request](prompts/NR-007.md). Built on the pushed NR-006 commit bf40e13. Added explicit eligibility, versioned pricing, conservative budget reservations and a two-attempt quality gate. All 179 backend tests passed. [Decision](decisions/NR-007-routing-and-escalation.md)

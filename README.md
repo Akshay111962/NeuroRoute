@@ -2,7 +2,7 @@
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
-**NR-007 · Cost-aware invoice routing.** NeuroRoute reads PDFs, supports selective OCR, and can select a configured Ollama or Groq model under explicit privacy and spending policies. A deterministic validator checks evidence and financial relationships. Verification covers synthetic documents and mocked inference.
+**NR-008 · Paired invoice evaluation.** NeuroRoute reads PDFs, supports selective OCR, routes extraction under explicit privacy and spending policies, and checks evidence and arithmetic. The benchmark compares four strategies against independent answers. The pilot used real PDF processing and CPU OCR with scripted inference and synthetic tariffs.
 
 ## The problem
 
@@ -274,11 +274,13 @@ backend/
     providers/     # Structured provider interface, Ollama and Groq, usage metadata
     costs/         # Cost measurement contract
     routing/       # Catalog, pricing, eligibility, execution trace and bounded escalation
+    benchmarking/  # Frozen datasets, runner, scoring, paired statistics and reports
     quality/       # Reserved for output evaluation
     database/      # Reserved for persistence
     mcp/           # Reserved for MCP integration
     workflows/     # Reserved for agent orchestration
   tests/           # API, configuration, and contract tests
+configs/           # Held-out mock benchmark configuration
 docs/              # Architecture, roadmap, verification, and workflow
 tools/             # OCR model preparation and synthetic OCR and invoice checks
 .env.example
@@ -286,6 +288,22 @@ tools/             # OCR model preparation and synthetic OCR and invoice checks
 pyproject.toml
 README.md
 ```
+
+## Reproduce the pilot
+
+From the repository root with the project environment activated, install the benchmark extra. Generate the dataset once. The runner refuses to overwrite existing runs. For the three image-only invoices, prepare the [optional CPU OCR stack](#enable-local-ocr) first. Missing OCR remains visible in the results.
+
+```shell
+python -m pip install -e ".[test,benchmark]"
+python -m neuroroute.benchmarking generate
+python -m neuroroute.benchmarking dry-run --config configs/pilot.json
+python -m neuroroute.benchmarking mock --config configs/pilot.json --out artifacts/benchmarks/demo
+python -m neuroroute.benchmarking score --out artifacts/benchmarks/demo
+```
+
+Open `artifacts/benchmarks/demo/final_report.md`. The last command rescores saved predictions offline. Generated data and results stay outside Git. Raw traces and journal entries may contain document text.
+
+The held-out simulation matched 24 of 28 documents with escalation and 16 with cost-first alone. The fixed baseline also matched 24. The cost difference between escalation and the baseline was uncertain even with synthetic prices. [Pilot results, methodology and live-run safeguards](docs/decisions/NR-008-benchmarking-and-cost-intelligence.md)
 
 ## Testing
 
@@ -306,12 +324,12 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Verified | NR-003 local CPU OCR | Selective rendering, PP-OCRv6 small, block evidence, and native fallback |
 | Implemented, verified with mocks | NR-004 invoice extraction | Local adapter, evidence checks, normalized invoice, and usage metadata. Live model check blocked |
 | Verified on synthetic invoices | NR-005 validation | Page and field checks, conditional decimal calculations, and human review outcomes |
-| Planned | Quality and cost evaluation | Associate verified outcomes with attempts, usage, cost, and elapsed time |
+| Planned | Live evaluation | Measure invoice accuracy and cost with authorized real data and observed usage |
 | Verified with mocks | NR-006 inference | Two async providers, explicit selection, independent schema checks |
 | Verified with mocks | NR-007 routing | Deterministic selection and bounded quality escalation |
-| Planned | Benchmarking | Measure cost and accuracy against reference invoices |
+| Verified in simulation | NR-008 benchmarking | Frozen annotations, paired strategy comparisons and cost per correct result |
 | Planned | Integrations and interface | Add persistence, background processing, MCP tools, agent workflows, and a dashboard as workloads require them |
 
-The latest suite passed 179 tests. Live accuracy, model latency and savings remain unmeasured. [Verification record](docs/implementation-status.md) · [Roadmap](docs/development-roadmap.md)
+The latest suite passed 192 tests. Live accuracy, model latency and savings remain unmeasured. [Verification record](docs/implementation-status.md) · [Roadmap](docs/development-roadmap.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

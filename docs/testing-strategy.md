@@ -13,6 +13,8 @@ To customize settings locally, copy `.env.example` to `.env` in the repository r
 
 ## Coverage
 
+- Run `python -m pytest -q backend/tests/test_benchmarking.py` for generation, checksums, independent scoring, repeated paired trials, false verification, unknown cost, bootstrap intervals, cloud and spending controls, and offline rescoring. Install the `benchmark` extra for the raster generation test. Model calls are simulated. [Reproduction](../README.md#reproduce-the-pilot)
+
 - Run `python -m pytest -q backend/tests/test_routing.py backend/tests/test_providers.py` for selection, exclusion, price calculations, deadlines, accounting and mocked invoice cascades. Fixtures exercise first-pass acceptance, successful repair, repeated quality failure, and source contradictions.
 
 - Run `python -m pytest -q backend/tests/test_providers.py` for mocked SDK compatibility, client reuse, concurrency, rate limits, redaction, schema failures and Groq invoice integration.

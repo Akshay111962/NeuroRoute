@@ -17,6 +17,7 @@ One Python package under `backend/neuroroute` provides a FastAPI service and its
 | `providers` | Shared async execution, registry, Ollama and Groq adapters, usage metadata |
 | `costs` | Monetary measurements with a currency and a reported or estimated basis |
 | `routing` | Model catalog, Decimal pricing, deterministic selection and bounded execution via a workload validator |
+| `benchmarking` | Local experiment runner, independent annotation scoring, paired statistics and reporting |
 | `quality` | Reserved for evaluating workload outputs |
 | `mcp` | Reserved for the MCP adapter |
 | `workflows` | Reserved for agent orchestration |
@@ -48,6 +49,8 @@ A single provider call proposes fields and their printed literals using numbered
 `GET /api/v1/providers` reports configuration. `POST /api/v1/inference` and invoice extraction use the same [execution service](decisions/NR-006-provider-architecture.md).
 
 `POST /api/v1/invoices/process` prepares the cached document once. The generic runner rechecks eligibility after queueing, invokes the shared execution engine and passes each valid response to the invoice validator. [Routing decision](decisions/NR-007-routing-and-escalation.md)
+
+The [NR-008 benchmark](decisions/NR-008-benchmarking-and-cost-intelligence.md) is a CLI client of the existing PDF service and routed invoice workflow. Each strategy sees the same parsed pages. An optional observation callback captures intermediate predictions for offline scoring. Ground truth never enters the router or provider request. The runner creates no new HTTP endpoints.
 
 ## Validation boundary
 
