@@ -1,5 +1,9 @@
 # Implementation status
 
+## NR-012
+
+**PASS** · 30 focused tests passed in 21.07 s and 247 backend tests passed in 55.79 s (245 baseline plus two). `pip check` found no broken requirements. SDK tools reached one loopback API. Separate synthetic workflows completed, were rejected and were accepted for manual use. **BLOCKED** for real host discovery, consent and manual review. The operator selected offline testing. [Evidence and demo runbook](decisions/NR-012-assistant-verification.md)
+
 ## NR-011
 
 With the MCP, workflow, benchmark and test extras, `python -m pytest -q -s backend/tests/test_mcp.py` passed 28 tests in 12.89 s. The full backend suite passed 245 in 50.38 s (217 baseline + 28). `pip check` passed. Inspector listed five tools and successfully called health against the local API. No model was used. Verified locally on the NR-010 baseline `1dafa6b`. Five optional STDIO tools share the running API through loopback HTTPX. Workflows are local-only and human decisions stay in FastAPI. Assistant approval behavior is unverified and NR-009 live evaluation remains blocked. [Decision and usage](decisions/NR-011-mcp-integration.md)

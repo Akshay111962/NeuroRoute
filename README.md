@@ -2,6 +2,8 @@
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
+**NR-012 · Offline approval testing.** A synthetic demo measures tool dispatches, API requests and mock provider calls. Real assistant verification is blocked. The installed CLI still reported an execution feature enabled, and no human approval or denial was observed. [Evidence and demo runbook](docs/decisions/NR-012-assistant-verification.md)
+
 **NR-011 · Local MCP adapter.** Five tools can query a running NeuroRoute API, parse an approved PDF, start a local-only workflow and inspect its status. Verified with MCP Inspector and synthetic tests. [Setup, tool contracts and host approval settings](docs/decisions/NR-011-mcp-integration.md)
 
 **NR-010 · Optional invoice review workflow.** A local LangGraph workflow can pause for a human decision after routed processing. It preserves the original extraction and validation. [Enable the workflow](#review-an-invoice-workflow)
@@ -224,6 +226,8 @@ Use one trusted local process. Workflows and results disappear on restart. The d
 
 ### Connect a local MCP host
 
+For an offline trial, use the [mock-only demo](docs/decisions/NR-012-assistant-verification.md#offline-verification). Before connecting any assistant, verify restrictions on alternate tools and obtain the operator's permission. Keep sensitive calls disabled until fresh prompts and zero dispatch after denial have been demonstrated.
+
 Install the optional adapter and workflow in the project environment. In PowerShell, run
 
 ```powershell
@@ -364,8 +368,9 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Blocked for live trials | NR-009 local evaluation | Model preflight and authorization workflow tested offline |
 | Verified with mocks | NR-010 review workflow | Local interruption, validated resumption and cancellation |
 | Verified locally | NR-011 MCP | Five tools, Inspector discovery and live API health. Assistant connection unverified |
+| Offline PASS, interactive BLOCKED | NR-012 host verification | Synthetic parsing, local mock workflow, field disclosure and separate review outcomes tested. Human consent unverified |
 | Planned | Integrations and interface | Persistence, background processing and dashboard |
 
-The latest backend suite passed 245 tests with the MCP, workflow and benchmark extras installed. Live inference and savings remain unmeasured. [Verification record](docs/implementation-status.md)
+The latest backend suite passed 247 tests with the MCP, workflow and benchmark extras installed. Live inference and savings remain unmeasured. [Verification record](docs/implementation-status.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

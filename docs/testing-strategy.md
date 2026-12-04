@@ -1,5 +1,9 @@
 # Testing strategy
 
+## NR-012
+
+**PASS** · 30 focused tests passed in 21.07 s and 247 backend tests passed in 55.79 s (245 baseline plus two). `pip check` found no broken requirements. Run `python -m pytest -q -s backend/tests/test_mcp_demo.py backend/tests/test_mcp.py` first. Compare SDK dispatch counts with API and mock calls. A dispatched call blocked by the adapter cannot prove host denial. Keep human observations separate. [Evidence and demo runbook](decisions/NR-012-assistant-verification.md)
+
 ## NR-011
 
 With the MCP, workflow, benchmark and test extras, `python -m pytest -q -s backend/tests/test_mcp.py` passed 28 tests in 12.89 s. The full backend suite passed 245 in 50.38 s (217 baseline + 28). `pip check` passed. Inspector listed five tools and successfully called health against the local API. No model was used. [Decision and usage](decisions/NR-011-mcp-integration.md)

@@ -1,5 +1,9 @@
 # Prompt log
 
+## NR-012
+
+[Full request](prompts/NR-012.md). The operator chose offline preparation and testing only. Verified the synthetic workflow, added dispatch counters and checked an isolated example with the installed CLI. Real assistant approval and denial are BLOCKED. [Evidence and demo runbook](decisions/NR-012-assistant-verification.md)
+
 ## NR-011
 
 [Full request](prompts/NR-011.md). Verified locally on the NR-010 baseline `1dafa6b`. Five optional STDIO tools share the running API through loopback HTTPX. Workflows are local-only and human decisions stay in FastAPI. Assistant approval behavior is unverified and NR-009 live evaluation remains blocked. [Decision and usage](decisions/NR-011-mcp-integration.md)

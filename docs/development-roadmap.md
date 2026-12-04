@@ -1,5 +1,9 @@
 # Development roadmap
 
+## NR-012
+
+PASS for the offline synthetic workflow. BLOCKED for real host approval and denial. Before an interactive trial, establish that the host cannot use alternate execution paths and obtain explicit operator authorization. NR-009 live evaluation is still blocked. [Evidence and demo runbook](decisions/NR-012-assistant-verification.md)
+
 ## NR-011
 
 Verified locally on the NR-010 baseline `1dafa6b`. Five optional STDIO tools share the running API through loopback HTTPX. Workflows are local-only and human decisions stay in FastAPI. Assistant approval behavior is unverified and NR-009 live evaluation remains blocked. [Decision and usage](decisions/NR-011-mcp-integration.md)

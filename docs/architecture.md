@@ -1,5 +1,9 @@
 # NeuroRoute architecture
 
+## NR-012
+
+The opt-in demo wraps the existing MCP server and FastAPI app. It counts tool dispatches separately from HTTP requests and uses the NR-008 scripted provider exclusively. Both ordinary entry points and the five tool contracts are unchanged. [Evidence and demo runbook](decisions/NR-012-assistant-verification.md)
+
 ## NR-011
 
 Verified locally on the NR-010 baseline `1dafa6b`. Five optional STDIO tools share the running API through loopback HTTPX. Workflows are local-only and human decisions stay in FastAPI. Assistant approval behavior is unverified and NR-009 live evaluation remains blocked. [Decision and usage](decisions/NR-011-mcp-integration.md)

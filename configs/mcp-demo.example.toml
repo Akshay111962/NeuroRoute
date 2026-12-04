@@ -1,0 +1,32 @@
+# Isolated NR-012 example only. Never merge into the user's active configuration.
+approval_policy = "on-request"
+approvals_reviewer = "user"
+sandbox_mode = "read-only"
+web_search = "disabled"
+
+[history]
+persistence = "none"
+
+[features]
+shell_tool = false
+unified_exec = false
+apps = false
+plugins = false
+computer_use = false
+in_app_browser = false
+multi_agent_v2 = false
+
+[mcp_servers.neuroroute]
+command = 'D:\NeuroRoute\.venv\Scripts\python.exe'
+args = ['D:\NeuroRoute\tools\demo_mcp.py', 'mcp']
+cwd = 'D:\NeuroRoute'
+enabled = true
+startup_timeout_sec = 15
+tool_timeout_sec = 240
+default_tools_approval_mode = "prompt"
+
+[mcp_servers.neuroroute.env]
+NEUROROUTE_MCP_API_URL = "http://127.0.0.1:8000"
+NEUROROUTE_MCP_ALLOWED_DIRS = 'D:\NeuroRoute\artifacts\nr012\invoices'
+NEUROROUTE_MCP_HOST_PROMPTS_ENABLED = "false"
+NEUROROUTE_MCP_REQUEST_TIMEOUT_SECONDS = "180"
