@@ -1,5 +1,9 @@
 # Testing strategy
 
+## NR-009
+
+The focused local and benchmark suites passed 25 cases. The full suite passed 204 in 22.93 s. Dependency checks passed. Use `python -m pytest -q backend/tests/test_local_eval.py` for mocked controls. [Decision and usage](decisions/NR-009-live-local-evaluation.md)
+
 Run the following commands from the repository root in PowerShell with Python 3.11 or later. The application uses defaults when no environment file is present.
 
 ```powershell

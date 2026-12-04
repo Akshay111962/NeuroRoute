@@ -1,5 +1,9 @@
 # NeuroRoute architecture
 
+## NR-009
+
+Added local discovery, paired Ollama trials, private annotation review and resource measurements to NR-008. Live evaluation is blocked by missing models and authorized invoices. [Decision and usage](decisions/NR-009-live-local-evaluation.md)
+
 NeuroRoute aims to reduce the total cost of a successfully completed AI task while preserving quality, reliability, and latency. Financial document extraction is the first workload. A task can finish execution before anyone has evaluated the output.
 
 ## Module boundaries

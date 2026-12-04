@@ -47,6 +47,7 @@ def decide(task: Task, policy: RoutingPolicy, catalog: Catalog, engine, tried=()
         reasons = [reason for excluded, reason in (
             (not m.enabled or m.available is False or not adapter or not adapter.enabled, "unavailable"),
             (m.key in tried, "already_attempted"),
+            (not tried and policy.initial_model and m.key != policy.initial_model, "initial_model"),
             (task.workload not in m.workloads, "workload"),
             (policy.allowed_models is not None and m.key not in policy.allowed_models, "model_policy"),
             (policy.allowed_providers is not None and m.provider_id not in policy.allowed_providers, "provider_policy"),

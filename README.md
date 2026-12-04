@@ -2,6 +2,8 @@
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
+**NR-009 · Local evaluation readiness.** The benchmark supports local model discovery, authorized annotations and paired evaluation. Live inference is blocked by missing models and invoices. [Setup, measurements and permissions](docs/decisions/NR-009-live-local-evaluation.md)
+
 **NR-008 · Paired invoice evaluation.** NeuroRoute reads PDFs, supports selective OCR, routes extraction under explicit privacy and spending policies, and checks evidence and arithmetic. The benchmark compares four strategies against independent answers. The pilot used real PDF processing and CPU OCR with scripted inference and synthetic tariffs.
 
 ## The problem
@@ -330,6 +332,6 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Verified in simulation | NR-008 benchmarking | Frozen annotations, paired strategy comparisons and cost per correct result |
 | Planned | Integrations and interface | Add persistence, background processing, MCP tools, agent workflows, and a dashboard as workloads require them |
 
-The latest suite passed 192 tests. Live accuracy, model latency and savings remain unmeasured. [Verification record](docs/implementation-status.md) · [Roadmap](docs/development-roadmap.md)
+The latest backend suite passed 204 tests. Live quality and savings remain unmeasured. [Verification](docs/implementation-status.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

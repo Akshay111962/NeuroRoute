@@ -25,6 +25,7 @@ async def check_local_model(response: httpx.Response) -> None:
 
 
 class LocalOllama:
+    evaluation_seed = None
     def __init__(self, settings: Settings):
         self.model = (settings.ollama_model or "").strip()
         self.host = f"http://127.0.0.1:{settings.ollama_port}"
@@ -56,7 +57,9 @@ class LocalOllama:
             response = await self.client.chat(
                 model=request.model_id, messages=[m.model_dump() for m in request.messages],
                 format=request.response_schema, stream=False,
-                options={"temperature": request.temperature, "num_ctx": 16384, "num_predict": request.max_tokens},
+                options={"temperature": request.temperature, "num_ctx": 16384, "num_predict": request.max_tokens,
+                         **({"seed": self.evaluation_seed} if self.evaluation_seed is not None else {})},
+                **({"think": False, "keep_alive":"2m"} if self.evaluation_seed is not None else {}),
             )
             if not response.done or response.done_reason not in (None, "stop", "length"):
                 raise InvalidOutput()
@@ -66,10 +69,12 @@ class LocalOllama:
                 content=response.message.content, finish_reason=response.done_reason,
                 input_tokens=response.prompt_eval_count, output_tokens=response.eval_count,
                 structured_output_used=request.response_schema is not None,
-                metadata={key: ns // 1_000_000 if ns is not None else None for key, ns in (
+                metadata={"durations_ns":dict(total=response.total_duration, load=response.load_duration,
+                            prompt=response.prompt_eval_duration, generation=response.eval_duration),
+                          **{key: ns // 1_000_000 if ns is not None else None for key, ns in (
                     ("model_time_ms", duration), ("load_ms", response.load_duration),
                     ("decode_ms", response.eval_duration), ("prefill_ms", response.prompt_eval_duration),
-                )},
+                )}},
             )
         except httpx.TimeoutException:
             raise TimeoutError() from None

@@ -1,5 +1,9 @@
 # Implementation status
 
+## NR-009
+
+The focused local and benchmark suites passed 25 cases. The full suite passed 204 in 22.93 s. Dependency checks passed. Use `python -m pytest -q backend/tests/test_local_eval.py` for mocked controls. Added local discovery, paired Ollama trials, private annotation review and resource measurements to NR-008. Live evaluation is blocked by missing models and authorized invoices. [Decision and usage](decisions/NR-009-live-local-evaluation.md)
+
 ## NR-008 · Verified offline · 2026-12-04
 
 13 focused tests passed in 12.73 s. All 192 backend tests passed in 35.08 s. Dependency checks and offline rescoring passed. Verified synthetic generation, local CPU OCR, mocked strategy comparison and independent scoring. Live model quality, billed costs, hardware efficiency and external dataset performance remain unverified. DocILE requires authorization. [Pilot results](decisions/NR-008-benchmarking-and-cost-intelligence.md)

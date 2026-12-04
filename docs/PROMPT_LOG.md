@@ -1,5 +1,9 @@
 # Prompt log
 
+## NR-009
+
+[Full request](prompts/NR-009.md). Added local discovery, paired Ollama trials, private annotation review and resource measurements to NR-008. Live evaluation is blocked by missing models and authorized invoices. [Decision and usage](decisions/NR-009-live-local-evaluation.md)
+
 ## NR-008 · Benchmarking and cost intelligence
 
 [Complete request](prompts/NR-008.md). Confirmed the clean NR-007 base a432dc5 on GitHub. Added independent answer keys and a paired benchmark client with offline scoring. The experiment used real PDF parsing and selective CPU OCR, scripted responses and fixture prices. The baseline was fixed before the test run. No live inference or restricted dataset access occurred. [Methods, results and limitations](decisions/NR-008-benchmarking-and-cost-intelligence.md)

@@ -25,6 +25,11 @@ def report(root, out):
         raise ValueError("Dataset changed since execution")
     truths = {t.document_id: t for _, t, _ in samples}
     results = json.loads((out / "raw_results.json").read_bytes())
+    if "local" in info:
+        from neuroroute.benchmarking.resources import local_report
+
+        local_report(out, results, truths, info)
+        results = [r for r in results if r["repetition"] == 0]
     prices = {(m["provider_id"], m["model_id"]): m["pricing"] for m in info["catalog"]["models"]}
     groups, fields, raw = defaultdict(dict), defaultdict(list), defaultdict(list)
     sources = {}
@@ -107,8 +112,13 @@ def markdown(info, manifest, metrics, comparisons, ocr):
         "",
         f"Evaluate cost and correctness on {n} documents × {cfg['repetitions']} repetitions per strategy "
         f"from {manifest['version']} ({manifest['origin']}, {cfg['split']}). Baseline model {cfg['baseline']}. "
-        "Cost ranks by estimated expense. Cascade permits a second attempt. Quality ranks by configured tier.",
-        "Independent annotations cover ten header fields and complete item rows. Document match requires "
+        + (
+            "Fixed smaller versus fixed larger and small-first cascade. See resource_metrics.json for "
+            "additional repeats, hardware measurements and cold versus resident calls. Monetary cost UNKNOWN."
+            if "local" in info
+            else "Cost ranks by estimated expense. Cascade permits a second attempt. Quality ranks by configured tier."
+        ),
+        "Independent annotations cover designated header fields and item rows where annotated. Document match requires "
         "all fields and rows, including known absences. Verification is scored separately. "
         "Every strategy receives the same OCR, prompts and validation settings.",
         f"Page OCR outcomes {dict(ocr)}. Configuration, model and tariff snapshots are in experiment_config.json.",

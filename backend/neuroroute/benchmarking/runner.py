@@ -157,16 +157,27 @@ def snapshot(config, catalog, policies, calls, reservation, settings, manifest, 
     )
 
 
-async def experiment(root, out, config, *, dry=True, cloud=False):
+async def experiment(root, out, config, *, dry=True, cloud=False, local=None):
     manifest, samples = load(root, config.split, config.max_documents)
+    if manifest["origin"] == "private" and local is None:
+        raise ValueError("Private cohorts require local preflight")
     settings = Settings()
-    if config.mode == "mock":
+    if local is not None:
+        if cloud or config.mode != "live" or digest(encode(manifest)) != local.manifest_hash:
+            raise ValueError("Local preflight mismatch")
+        catalog, engine = local.catalog, local.engine
+    elif config.mode == "mock":
         catalog, engine = mock_catalog(), ExecutionService(settings, {"groq": Mock()})
     else:
         state = create_app(settings).state
         catalog, engine = state.catalog, state.engine
-    policies, calls, bound = plan(config, catalog, engine, manifest, samples, cloud)
+    if local:
+        policies, calls, bound = local.policies, local.calls, None
+    else:
+        policies, calls, bound = plan(config, catalog, engine, manifest, samples, cloud)
     info = snapshot(config, catalog, policies, calls, bound, settings, manifest, cloud)
+    if local:
+        info["local"] = local.metadata
     if dry:
         return info
     out.mkdir(parents=True, exist_ok=False)
@@ -177,13 +188,22 @@ async def experiment(root, out, config, *, dry=True, cloud=False):
     rng = random.Random(SEED)
     try:
         with anyio.fail_after(config.timeout_seconds), (out / "journal.jsonl").open("wb") as journal:
-            for path, truth, item in samples:
+            for index, (path, truth, item) in enumerate(samples):
+                if local and manifest["origin"] == "private":
+                    from neuroroute.benchmarking.annotations import check_private
+
+                    check_private(path, truth, item)
                 doc, timing = await anyio.to_thread.run_sync(
                     preprocess, path, item, settings, cloud, abandon_on_cancel=True
                 )
-                for repeat in range(config.repetitions):
+                repeats = local.metadata["repeats"].get(truth.document_id, 1) if local else config.repetitions
+                for repeat in range(repeats):
                     order = list(policies)
-                    rng.shuffle(order)
+                    if local:
+                        offset = (index + repeat) % len(order)
+                        order = order[offset:] + order[:offset]
+                    else:
+                        rng.shuffle(order)
                     for strategy in order:
                         await anyio.lowlevel.checkpoint()
                         ident = dict(document_id=truth.document_id, strategy=strategy, repetition=repeat)
@@ -219,6 +239,8 @@ async def experiment(root, out, config, *, dry=True, cloud=False):
                             result = None
                         elapsed = (perf_counter() - start) * 1000
                         for a in trace["attempts"]:
+                            if local:
+                                a["resources"] = local.adapter.readings.pop(str(a["attempt_id"]), {})
                             key = (a["provider_id"], a["model_id"])
                             a["first_use"] = key not in seen_models
                             seen_models.add(key)

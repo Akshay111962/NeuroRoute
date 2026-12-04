@@ -46,6 +46,9 @@ def evaluate(truth, fields):
 
     metrics = {}
     for key, name in FIELDS.items():
+        if key in truth.unannotated:
+            metrics[key] = "unannotated"
+            continue
         expected = getattr(truth, key)
         field = getattr(fields, name)
         actual = value(field)
@@ -77,7 +80,7 @@ def evaluate(truth, fields):
     expected_rows = Counter(
         key(r.description, r.quantity, r.unit_price, r.tax_rate, r.amount) for r in truth.line_items
     )
-    items = fields.line_items or []
+    items = [] if "line_items" in truth.unannotated else fields.line_items or []
     predictions = Counter(
         key(value(r.description), value(r.quantity), value(r.unit_price), value(r.tax_rate), value(r.amount))
         for r in items
@@ -90,7 +93,8 @@ def evaluate(truth, fields):
     correct = (
         scorable
         and not (missing or incorrect)
-        and all(s in ("correct", "correct_absence") for s in metrics.values())
+        and "correct" in metrics.values()
+        and all(s in ("correct", "correct_absence", "unannotated") for s in metrics.values())
     )
     partial = matched > 0 or "correct" in metrics.values()
     grade = "correct" if correct else "partial" if partial else "incorrect"

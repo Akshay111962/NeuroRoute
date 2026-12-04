@@ -76,6 +76,7 @@ class Catalog(Contract):
 class RoutingPolicy(Contract):
     mode: Literal["COST_FIRST", "QUALITY_FIRST", "FIXED_MODEL"] = "COST_FIRST"
     fixed_model: Text | None = None
+    initial_model: Text | None = None
     allowed_providers: list[str] | None = None
     allowed_models: list[str] | None = None
     required_capabilities: list[str] = ["text"]

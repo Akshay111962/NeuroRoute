@@ -117,15 +117,18 @@ def aggregate(rows, fields, records):
     samples = dict(documents=documents, repetitions=n // documents, tasks=n)
     field_metrics = []
     matches = 0
+    annotated = 0
     for k in FIELDS:
         c = Counter(f[k] for f in fields)
         hits = c["correct"] + c["correct_absence"]
         matches += hits
+        annotated += n - c["unannotated"]
         field_metrics.append(
             dict(
                 field=k,
                 **samples,
-                exact_match_pct=100 * hits / n,
+                unannotated=c["unannotated"],
+                exact_match_pct=ratio(100 * hits, n - c["unannotated"]),
                 **{
                     s: c[s]
                     for s in (
@@ -151,7 +154,7 @@ def aggregate(rows, fields, records):
         **samples,
         grades=Counter(r["grade"] for r in rows),
         document_match_pct=100 * correct / n,
-        field_match_pct=100 * matches / (n * len(FIELDS)),
+        field_match_pct=ratio(100 * matches, annotated),
         verification_rate=verified / n,
         correct_among_verified=ratio(verified - false - unchecked, verified),
         false_acceptances=false,

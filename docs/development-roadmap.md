@@ -1,5 +1,9 @@
 # Development roadmap
 
+## NR-009
+
+Added local discovery, paired Ollama trials, private annotation review and resource measurements to NR-008. Live evaluation is blocked by missing models and authorized invoices. [Decision and usage](decisions/NR-009-live-local-evaluation.md)
+
 NR-006 explicit execution and NR-007 bounded routing passed mocked integration tests. Live reference-set evaluation remains planned.
 
 | Stage | Status | Deliverable |

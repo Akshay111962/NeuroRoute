@@ -42,12 +42,13 @@ class Truth(Contract):
     invoice_date: InvoiceDate
     due_date: InvoiceDate | None
     currency: Text
-    subtotal: Number
-    tax_amount: Number
+    subtotal: Number | None
+    tax_amount: Number | None
     discount_amount: Number | None
     total_amount: Number
     shipping_charges: Number | None
     line_items: list[Row]
+    unannotated: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
     optional_fields: list[str] = ["due_date"]
     ambiguous: bool = False
     exclusive: bool = False
