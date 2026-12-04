@@ -26,6 +26,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        if app.state.settings.workflows_enabled:
+            app.state.workflows.close()
         app.state.documents.clear()
         await app.state.engine.close()
         logger.info("Application stopped", extra={"event": "application_stopped"})
@@ -56,4 +58,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router, prefix="/api/v1")
     app.include_router(documents.router, prefix="/api/v1")
     app.include_router(invoices.router, prefix="/api/v1")
+    if app.state.settings.workflows_enabled:
+        from neuroroute.api.workflows import register
+
+        register(app)
     return app

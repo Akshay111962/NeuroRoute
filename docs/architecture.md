@@ -1,5 +1,9 @@
 # NeuroRoute architecture
 
+## NR-010
+
+Added an opt-in LangGraph invoice workflow on verified NR-009 commit 404ae34. Review resumption preserves the automated verdict and never redispatches inference. Live model evaluation remains blocked. [Decision and usage](decisions/NR-010-langgraph-workflow.md)
+
 ## NR-009
 
 Added local discovery, paired Ollama trials, private annotation review and resource measurements to NR-008. Live evaluation is blocked by missing models and authorized invoices. [Decision and usage](decisions/NR-009-live-local-evaluation.md)
@@ -24,7 +28,7 @@ One Python package under `backend/neuroroute` provides a FastAPI service and its
 | `benchmarking` | Local experiment runner, independent annotation scoring, paired statistics and reporting |
 | `quality` | Reserved for evaluating workload outputs |
 | `mcp` | Reserved for the MCP adapter |
-| `workflows` | Reserved for agent orchestration |
+| `workflows` | Optional state graph, in-memory checkpoints and human decisions |
 | `database` | Reserved for persistence adapters |
 
 The invoice module imports document evidence and task metadata. Task metadata imports provider usage, which imports cost measurements. The execution, provider, and cost modules can serve another workload without importing invoices. Future PostgreSQL and Redis integrations belong behind these module boundaries.

@@ -1,5 +1,9 @@
 # Implementation status
 
+## NR-010
+
+With the workflow extra installed, `python -m pytest -q -s backend/tests/test_workflows.py` passed 13 mocked tests in 6.21 s. The complete suite passed 217 in 32.59 s. Dependency checks passed. Added an opt-in LangGraph invoice workflow on verified NR-009 commit 404ae34. Review resumption preserves the automated verdict and never redispatches inference. Live model evaluation remains blocked. [Decision and usage](decisions/NR-010-langgraph-workflow.md)
+
 ## NR-009
 
 The focused local and benchmark suites passed 25 cases. The full suite passed 204 in 22.93 s. Dependency checks passed. Use `python -m pytest -q backend/tests/test_local_eval.py` for mocked controls. Added local discovery, paired Ollama trials, private annotation review and resource measurements to NR-008. Live evaluation is blocked by missing models and authorized invoices. [Decision and usage](decisions/NR-009-live-local-evaluation.md)

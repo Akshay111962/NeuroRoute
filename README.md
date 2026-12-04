@@ -2,6 +2,8 @@
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
+**NR-010 · Optional invoice review workflow.** A local LangGraph workflow can pause for a human decision after routed processing. It preserves the original extraction and validation. [Enable the workflow](#review-an-invoice-workflow)
+
 **NR-009 · Local evaluation readiness.** The benchmark supports local model discovery, authorized annotations and paired evaluation. Live inference is blocked by missing models and invoices. [Setup, measurements and permissions](docs/decisions/NR-009-live-local-evaluation.md)
 
 **NR-008 · Paired invoice evaluation.** NeuroRoute reads PDFs, supports selective OCR, routes extraction under explicit privacy and spending policies, and checks evidence and arithmetic. The benchmark compares four strategies against independent answers. The pilot used real PDF processing and CPU OCR with scripted inference and synthetic tariffs.
@@ -75,6 +77,10 @@ Defaults work for local development. To override them, copy [.env.example](.env.
 | POST | `/api/v1/invoices/extract` | Extract from a recent document UUID, optionally selecting pages |
 | POST | `/api/v1/invoices/validate` | Check a completed extraction against the same cached document |
 | POST | `/api/v1/invoices/process` | Route, extract, validate and optionally escalate once |
+| POST | `/api/v1/workflows/invoices/start` | Start processing and wait for completion or review, when enabled |
+| GET | `/api/v1/workflows/{workflow_id}` | Retrieve status, review details and result, when enabled |
+| POST | `/api/v1/workflows/{workflow_id}/resume` | Submit a review decision, when enabled |
+| POST | `/api/v1/workflows/{workflow_id}/cancel` | Cancel a paused review, when enabled |
 | GET | `/openapi.json` | Machine-readable API definition |
 | GET | `/docs` | Interactive Swagger UI |
 | GET | `/redoc` | ReDoc API reference |
@@ -206,6 +212,14 @@ The source supports the printed amount. The partial record cannot establish its 
 
 **Supported layouts.** The strictest checks require explicit English labels, a headed item table and a tax-exclusive summary. Unresolved adjustments, unknown currencies, incomplete pages and unsupported layouts require review. [Rules, examples and limitations](docs/decisions/NR-005-financial-validation.md)
 
+### Review an invoice workflow
+
+Install `python -m pip install -e ".[test,workflow]"` in the project environment. Set `NEUROROUTE_WORKFLOWS_ENABLED=true`, configure the [routing catalog](#route-an-invoice), and restart the local server. Existing endpoints work independently of LangGraph.
+
+In Swagger UI, submit a recent document ID and routing policy to the workflow start endpoint. If the response says `WAITING_FOR_REVIEW`, inspect the source, findings and allowed actions. Submit `{"action":"REJECT"}` or, when permitted, `{"action":"ACCEPT_FOR_MANUAL_USE"}` to resume. Human acceptance preserves the validation verdict.
+
+Use one trusted local process. Workflows and results disappear on restart. The default review window is 600 seconds and requires the original cached document to remain available. No authentication, transaction authorization or background queue is provided. [Graph, API examples and safety limits](docs/decisions/NR-010-langgraph-workflow.md)
+
 ## Architecture
 
 NeuroRoute is a modular monolith. The HTTP service starts a short-lived native parser for each PDF and a separate OCR worker only when needed. The invoice and execution contracts can also be imported directly from Python.
@@ -257,7 +271,7 @@ The invoice contract covers identifiers, dates, parties, taxes, charges, payment
 | Financial validation | Python Decimal, Babel currency precision, deterministic rules | Broader layout and tax support |
 | Testing | pytest, HTTPX, AnyIO | Invoice reference cases and workload evaluation |
 | Data and background work | — | PostgreSQL and Redis |
-| AI and agent integrations | Ollama and Groq adapters, structured output, evidence checks, usage metadata | Live evaluation, MCP Python SDK, LangGraph when needed |
+| AI and agent integrations | Ollama and Groq adapters, structured output, optional LangGraph review workflow | Live evaluation and MCP Python SDK |
 | Frontend | — | React and TypeScript |
 
 ### Repository structure
@@ -280,7 +294,7 @@ backend/
     quality/       # Reserved for output evaluation
     database/      # Reserved for persistence
     mcp/           # Reserved for MCP integration
-    workflows/     # Reserved for agent orchestration
+    workflows/     # Optional invoice graph, bounded state and manual review
   tests/           # API, configuration, and contract tests
 configs/           # Held-out mock benchmark configuration
 docs/              # Architecture, roadmap, verification, and workflow
@@ -330,8 +344,10 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Verified with mocks | NR-006 inference | Two async providers, explicit selection, independent schema checks |
 | Verified with mocks | NR-007 routing | Deterministic selection and bounded quality escalation |
 | Verified in simulation | NR-008 benchmarking | Frozen annotations, paired strategy comparisons and cost per correct result |
-| Planned | Integrations and interface | Add persistence, background processing, MCP tools, agent workflows, and a dashboard as workloads require them |
+| Blocked for live trials | NR-009 local evaluation | Model preflight and authorization workflow tested offline |
+| Verified with mocks | NR-010 review workflow | Local interruption, validated resumption and cancellation |
+| Planned | Integrations and interface | Persistence, background processing, MCP and dashboard |
 
-The latest backend suite passed 204 tests. Live quality and savings remain unmeasured. [Verification](docs/implementation-status.md)
+The latest backend suite passed 217 tests with the workflow and benchmark extras installed. Live inference and savings remain unmeasured. [Verification record](docs/implementation-status.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

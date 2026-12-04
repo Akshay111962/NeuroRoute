@@ -1,5 +1,9 @@
 # Testing strategy
 
+## NR-010
+
+With the workflow extra installed, `python -m pytest -q -s backend/tests/test_workflows.py` passed 13 mocked tests in 6.21 s. The complete suite passed 217 in 32.59 s. Dependency checks passed. [Decision and usage](decisions/NR-010-langgraph-workflow.md)
+
 ## NR-009
 
 The focused local and benchmark suites passed 25 cases. The full suite passed 204 in 22.93 s. Dependency checks passed. Use `python -m pytest -q backend/tests/test_local_eval.py` for mocked controls. [Decision and usage](decisions/NR-009-live-local-evaluation.md)
