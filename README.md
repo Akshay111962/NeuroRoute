@@ -2,7 +2,7 @@
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
-**NR-006 · Multi-provider inference.** The local service reads PDFs, supports selective OCR, and extracts invoice fields using local Ollama or explicitly enabled Groq Cloud. A separate deterministic validator checks page evidence and financial relationships. Verification covers synthetic invoices and mocked inference. Live model accuracy, routing, and optimization remain open.
+**NR-007 · Cost-aware invoice routing.** NeuroRoute reads PDFs, supports selective OCR, and can select a configured Ollama or Groq model under explicit privacy and spending policies. A deterministic validator checks evidence and financial relationships. Verification covers synthetic documents and mocked inference.
 
 ## The problem
 
@@ -72,6 +72,7 @@ Defaults work for local development. To override them, copy [.env.example](.env.
 | POST | `/api/v1/inference` | Explicit provider and model inference |
 | POST | `/api/v1/invoices/extract` | Extract from a recent document UUID, optionally selecting pages |
 | POST | `/api/v1/invoices/validate` | Check a completed extraction against the same cached document |
+| POST | `/api/v1/invoices/process` | Route, extract, validate and optionally escalate once |
 | GET | `/openapi.json` | Machine-readable API definition |
 | GET | `/docs` | Interactive Swagger UI |
 | GET | `/redoc` | ReDoc API reference |
@@ -163,6 +164,12 @@ Illustrative response excerpt.
 
 Optional `response_schema` enables independent schema checks. Provider discovery describes configuration without contacting either backend. [Supported models, timeouts and errors](docs/decisions/NR-006-provider-architecture.md)
 
+### Route an invoice
+
+Set `NEUROROUTE_ROUTING_CATALOG` to a trusted JSON catalog and restart. Without configured candidates, routing returns `NO_ELIGIBLE_MODEL`. The default policy permits local execution only, one attempt and known costs. [Catalog, request example and pricing rules](docs/decisions/NR-007-routing-and-escalation.md)
+
+Send the recent document ID and policy to `POST /api/v1/invoices/process`. Read `trace.final_status`, candidate exclusions and attempt costs alongside the validation report. Only a passing validation yields `ACCEPTED`. Cloud routing requires explicit permission, a spending cap and verified tariff bounds. These rules apply to the process endpoint only.
+
 ### Validate an extraction
 
 In [Swagger UI](http://127.0.0.1:8000/docs), paste the entire successful extraction response into `POST /api/v1/invoices/validate`. Keep decimal values as JSON strings. The document must still be available in the same process. Validation makes no model call and does not reparse the PDF.
@@ -216,6 +223,9 @@ flowchart TB
         Recent --> Extract
         Extract --> Engine["Explicit provider and model"]
         Server --> Engine
+        Server --> Router["Policy and budget checks"]
+        Router --> Engine
+        Validate -->|eligible second attempt| Router
         Engine --> Ollama["Local Ollama or Groq Cloud"]
         Ollama --> Check["Validate literals against page text"]
         Recent --> Check
@@ -263,7 +273,7 @@ backend/
     execution/     # Task state and execution metadata
     providers/     # Structured provider interface, Ollama and Groq, usage metadata
     costs/         # Cost measurement contract
-    routing/       # Reserved for routing policies
+    routing/       # Catalog, pricing, eligibility, execution trace and bounded escalation
     quality/       # Reserved for output evaluation
     database/      # Reserved for persistence
     mcp/           # Reserved for MCP integration
@@ -298,9 +308,10 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Verified on synthetic invoices | NR-005 validation | Page and field checks, conditional decimal calculations, and human review outcomes |
 | Planned | Quality and cost evaluation | Associate verified outcomes with attempts, usage, cost, and elapsed time |
 | Verified with mocks | NR-006 inference | Two async providers, explicit selection, independent schema checks |
-| Planned | Routing and optimization | Compare provider choices against the baseline under quality, reliability, and latency constraints |
+| Verified with mocks | NR-007 routing | Deterministic selection and bounded quality escalation |
+| Planned | Benchmarking | Measure cost and accuracy against reference invoices |
 | Planned | Integrations and interface | Add persistence, background processing, MCP tools, agent workflows, and a dashboard as workloads require them |
 
-The latest suite passed 155 tests. Real invoice accuracy, model latency, and cost savings remain unmeasured. [Verification record](docs/implementation-status.md) · [Roadmap](docs/development-roadmap.md)
+The latest suite passed 179 tests. Live accuracy, model latency and savings remain unmeasured. [Verification record](docs/implementation-status.md) · [Roadmap](docs/development-roadmap.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

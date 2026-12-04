@@ -16,7 +16,7 @@ One Python package under `backend/neuroroute` provides a FastAPI service and its
 | `execution` | Task identity, lifecycle state, elapsed time, and per-call usage |
 | `providers` | Shared async execution, registry, Ollama and Groq adapters, usage metadata |
 | `costs` | Monetary measurements with a currency and a reported or estimated basis |
-| `routing` | Reserved for selecting an execution strategy |
+| `routing` | Model catalog, Decimal pricing, deterministic selection and bounded execution via a workload validator |
 | `quality` | Reserved for evaluating workload outputs |
 | `mcp` | Reserved for the MCP adapter |
 | `workflows` | Reserved for agent orchestration |
@@ -46,6 +46,8 @@ The HTTP extraction service populates every header and each field of an observed
 A single provider call proposes fields and their printed literals using numbered source lines. The service validates the JSON, checks citations against the selected pages, normalizes values, and attaches original OCR boxes where available. Task metadata carries character count, elapsed time, and model usage. Cost stays null for local inference. [NR-004 design and limits](decisions/NR-004-structured-invoice-extraction.md)
 
 `GET /api/v1/providers` reports configuration. `POST /api/v1/inference` and invoice extraction use the same [execution service](decisions/NR-006-provider-architecture.md).
+
+`POST /api/v1/invoices/process` prepares the cached document once. The generic runner rechecks eligibility after queueing, invokes the shared execution engine and passes each valid response to the invoice validator. [Routing decision](decisions/NR-007-routing-and-escalation.md)
 
 ## Validation boundary
 

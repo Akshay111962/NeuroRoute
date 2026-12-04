@@ -13,6 +13,8 @@ To customize settings locally, copy `.env.example` to `.env` in the repository r
 
 ## Coverage
 
+- Run `python -m pytest -q backend/tests/test_routing.py backend/tests/test_providers.py` for selection, exclusion, price calculations, deadlines, accounting and mocked invoice cascades. Fixtures exercise first-pass acceptance, successful repair, repeated quality failure, and source contradictions.
+
 - Run `python -m pytest -q backend/tests/test_providers.py` for mocked SDK compatibility, client reuse, concurrency, rate limits, redaction, schema failures and Groq invoice integration.
 
 - `test_validation.py` exercises valid and inconsistent synthetic invoices, incomplete and conflicting evidence, OCR coordinates, source row alignment, payment and discount semantics, negative credits, currency precision and rounding. Run `python -m pytest -q backend/tests/test_validation.py` in the project environment. Integration tests pass a mocked extraction response directly to validation and assert that the provider runs only once. A partial invoice requires review. A complete supported fixture passes all checks.

@@ -63,6 +63,8 @@ class GroqCloud:
         except groq.APITimeoutError:
             raise TimeoutError() from None
         except groq.APIStatusError as exc:
+            if exc.status_code in (408, 504):
+                raise TimeoutError() from None
             if exc.status_code == 429:
                 raise ProviderError("RATE_LIMITED", 429, retry_after(exc.response.headers.get("retry-after"))) from None
             if exc.status_code in (401, 403):
@@ -86,6 +88,7 @@ class GroqCloud:
             input_tokens=getattr(usage, "prompt_tokens", None),
             output_tokens=getattr(usage, "completion_tokens", None),
             total_tokens=getattr(usage, "total_tokens", None),
+            metadata={"cached_tokens": getattr(getattr(usage, "prompt_tokens_details", None), "cached_tokens", None)},
             provider_request_id=raw.headers.get("x-request-id") or getattr(getattr(reply, "x_groq", None), "id", None),
             structured_output_used=bool(options),
         )

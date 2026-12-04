@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     groq_timeout_seconds: float = Field(90, gt=0, le=300)
     provider_connect_seconds: float = Field(5, gt=0, le=60)
     provider_concurrency: int = Field(2, ge=1, le=32)
+    routing_catalog: Path | None = None
     invoice_provider: Literal["ollama", "groq"] = Field("ollama", validation_alias="INVOICE_EXTRACTION_PROVIDER")
     invoice_model: str | None = Field(None, validation_alias="INVOICE_EXTRACTION_MODEL")
     ollama_model: str | None = None

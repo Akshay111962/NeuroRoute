@@ -29,7 +29,8 @@ async def test_startup_health_and_shutdown(caplog):
                 assert response.json() == {"status": "ok"}
             schema = (await client.get("/openapi.json")).json()
             assert set(schema["paths"]) == {"/api/v1/health", "/api/v1/documents/parse",
-                                            "/api/v1/invoices/extract", "/api/v1/invoices/validate", "/api/v1/inference", "/api/v1/providers"}
+                                            "/api/v1/invoices/extract", "/api/v1/invoices/validate",
+                                            "/api/v1/inference", "/api/v1/providers", "/api/v1/invoices/process"}
             assert "post" in schema["paths"]["/api/v1/invoices/validate"]
             assert "post" in schema["paths"]["/api/v1/invoices/extract"]
             intake = schema["paths"]["/api/v1/documents/parse"]["post"]["requestBody"]

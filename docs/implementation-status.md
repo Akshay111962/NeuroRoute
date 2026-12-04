@@ -1,5 +1,9 @@
 # Implementation status
 
+## NR-007 · Verified with mocks
+
+34 focused tests passed in 6.60 s. The full backend passed 179 in 29.94 s. Dependency checks passed. One synthetic two-model decision took 582 µs excluding inference and validation. No live model or billing measurements were obtained. Local Ollama refused the connection and no Groq credential was configured. Prior entries are historical. [Policy and limits](decisions/NR-007-routing-and-escalation.md)
+
 ## NR-006 · Verified with mocks
 
 155 backend tests passed, including 10 provider cases. Live inference is blocked by unavailable local Ollama and missing Groq credentials. Earlier entries are historical. [Decision and verification](decisions/NR-006-provider-architecture.md)

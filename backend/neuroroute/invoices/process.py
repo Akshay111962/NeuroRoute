@@ -1,0 +1,68 @@
+from time import perf_counter
+from uuid import UUID
+
+from pydantic import Field
+
+from neuroroute.core.contracts import Contract
+from neuroroute.invoices.service import INSTRUCTIONS, SCHEMA, InvoiceInputError, finish, prepare
+from neuroroute.providers.base import InvalidOutput, StructuredReply
+from neuroroute.providers.schemas import ProviderUsageMetadata
+from neuroroute.routing.contracts import RoutingPolicy, Task
+from neuroroute.routing.service import Verdict, run
+from neuroroute.validation.evidence import Source
+from neuroroute.validation.financial import ADJUSTMENTS
+from neuroroute.validation.service import REQUIRED, validate_invoice
+
+
+class ProcessRequest(Contract):
+    document_id: UUID
+    local_only: bool = True
+    policy: RoutingPolicy = Field(default_factory=RoutingPolicy)
+    max_tokens: int = Field(4096, gt=0, le=8192, strict=True)
+
+
+async def process(document, body, catalog, engine, tolerance):
+    issue = None
+    task = Task(workload="invoice", messages=[], response_schema=SCHEMA, max_tokens=body.max_tokens,
+                local_only=body.local_only)
+    try:
+        prepared = prepare(document)
+        if prepared[3] or any(p.warnings for p in document.pages):
+            issue = "INCOMPLETE_DOCUMENT"
+    except InvoiceInputError as exc:
+        issue = str(exc)
+    if issue:
+        return await run(task, body.policy, catalog, engine, None, issue)
+
+    source = Source(document)
+    mandatory = (REQUIRED - {"currency"}) | {"tax", "subtotal", "shipping_charges", "discount",
+                                               "amount_paid", "balance_due"}
+    recoverable = (mandatory <= source.headers.keys() and bool(source.marks)
+                   and source.closed_layout and source.tax_exclusive and source.tables == 1
+                   and source.end_of_table and bool(source.rows)
+                   and all(len(lines) == 1 for lines in source.headers.values())
+                   and not any(ADJUSTMENTS.search(s) for s in source.keys))
+    task = Task(workload="invoice", response_schema=SCHEMA, max_tokens=body.max_tokens,
+                local_only=body.local_only, recoverable_source=recoverable,
+                messages=[{"role": "system", "content": INSTRUCTIONS},
+                          {"role": "user", "content": prepared[0]}])
+
+    def validate(reply):
+        usage = ProviderUsageMetadata(provider=reply.provider_id, model=reply.model_id,
+                                      input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
+                                      model_time_ms=reply.metadata.get("model_time_ms"))
+        try:
+            invoice = finish(document, prepared, StructuredReply(reply.content, usage),
+                             perf_counter() - reply.latency_ms / 1000)
+        except InvoiceInputError:
+            raise InvalidOutput() from None
+        report = validate_invoice(invoice, document, tolerance)
+        # Arithmetic failures use verified printed operands. Re-reading cannot repair the document.
+        contradiction = any(c.check_type == "financial" and c.status == "FAIL" for c in report.checks)
+        repairable = (bool(invoice.warnings) or len(invoice.fields.line_items or []) != len(source.rows)
+                      or any(c.check_type == "evidence" and c.status != "PASS"
+                             or c.check_id.startswith("alignment:") for c in report.checks))
+        return Verdict(report.outcome, report.outcome == "VERIFIED", repairable and not contradiction,
+                       dict(invoice=invoice, validation=report))
+
+    return await run(task, body.policy, catalog, engine, validate)

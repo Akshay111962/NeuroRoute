@@ -94,7 +94,7 @@ async def test_same_contract(api, monkeypatch, provider):
     assert (await client.post(URL, json=body)).status_code == 502
 
 
-@pytest.mark.parametrize("upstream,expected", [(401,502),(404,422),(429,429),(503,503),(504,504)])
+@pytest.mark.parametrize("upstream,expected", [(401,502),(404,422),(408,504),(429,429),(503,503),(504,504)])
 async def test_safe_errors_no_retry(api, upstream, expected):
     client, state, _ = api
     state["status"] = upstream

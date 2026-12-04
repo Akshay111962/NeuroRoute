@@ -73,6 +73,8 @@ class LocalOllama:
         except (httpx.HTTPError, ConnectionError):
             raise ProviderUnavailable() from None
         except ResponseError as exc:
+            if exc.status_code in (408, 504):
+                raise TimeoutError() from None
             if exc.status_code == 404:
                 raise ProviderError("INVALID_MODEL") from None
             if exc.status_code in (400, 422):

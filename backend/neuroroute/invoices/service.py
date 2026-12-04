@@ -29,6 +29,12 @@ def reject_duplicate_keys(pairs):
 async def extract_invoice(document: ParsedDocument, provider: StructuredProvider,
                           page_numbers: list[int] | None = None) -> InvoiceExtractionResult:
     start = perf_counter()
+    prepared = prepare(document, page_numbers)
+    reply = await provider.generate(INSTRUCTIONS, prepared[0], SCHEMA)
+    return finish(document, prepared, reply, start)
+
+
+def prepare(document, page_numbers=None):
     pages = document.pages
     warnings = []
     if page_numbers is not None:
@@ -53,7 +59,11 @@ async def extract_invoice(document: ParsedDocument, provider: StructuredProvider
     )
     if len(data.encode("utf-8")) + len(INSTRUCTIONS.encode("utf-8")) > MAX_PROMPT_BYTES:
         raise InvoiceInputError("INPUT_TOO_LARGE")
-    reply = await provider.generate(INSTRUCTIONS, data, SCHEMA)
+    return data, count, lines, warnings
+
+
+def finish(document, prepared, reply, start):
+    _, count, lines, warnings = prepared
     if len(reply.content) > 128_000:
         raise InvalidOutput()
     try:

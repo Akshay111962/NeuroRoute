@@ -1,5 +1,9 @@
 # Prompt log
 
+## NR-007 · Cost-aware routing
+
+[Complete request](prompts/NR-007.md). Built on the pushed NR-006 commit bf40e13. Added explicit eligibility, versioned pricing, conservative budget reservations and a two-attempt quality gate. All 179 backend tests passed. [Decision](decisions/NR-007-routing-and-escalation.md)
+
 ## NR-006 · Multi-provider execution
 
 [Original request](prompts/NR-006.md). Extended invoice generation with explicit asynchronous provider selection and added inference and discovery endpoints. Fixed async Groq response parsing and retested all 155 cases. [Decision](decisions/NR-006-provider-architecture.md)

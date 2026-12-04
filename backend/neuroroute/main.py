@@ -13,6 +13,7 @@ from neuroroute.documents.store import DocumentStore
 from neuroroute.providers.base import ProviderError
 from neuroroute.providers.groq import GroqCloud
 from neuroroute.providers.registry import ExecutionService
+from neuroroute.routing.contracts import Catalog
 from neuroroute.providers.ollama import LocalOllama
 
 
@@ -46,6 +47,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "ollama": LocalOllama(app.state.settings), "groq": GroqCloud(app.state.settings),
     })
     app.state.provider = app.state.engine
+    path = app.state.settings.routing_catalog
+    app.state.catalog = Catalog.model_validate_json(path.read_bytes()) if path else Catalog()
     app.add_exception_handler(ProviderError, inference.provider_error)
     app.include_router(inference.router, prefix="/api/v1")
     app.add_exception_handler(DocumentRejected, documents.document_error)

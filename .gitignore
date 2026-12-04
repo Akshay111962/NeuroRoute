@@ -12,3 +12,4 @@ dist/
 /.ocr-models/
 *.pdf
 /private-invoices/
+/routing.local.json

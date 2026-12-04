@@ -68,7 +68,7 @@ class ExecutionService:
         for adapter in self.adapters.values():
             await adapter.close()
 
-    async def execute(self, request: Inference) -> Completion:
+    async def execute(self, request: Inference, *, observe=None, before_call=None) -> Completion:
         adapter = self.resolve(request.provider_id)
         schema = request.response_schema
         if schema is not None and not adapter.supports_schema(request.model_id):
@@ -78,9 +78,13 @@ class ExecutionService:
                 async with self.slots:
                     if schema is not None:
                         validator = await anyio.to_thread.run_sync(validator_for, schema)
+                    if before_call:
+                        before_call()
                     start = perf_counter_ns()
                     reply = await adapter.execute(request)
                     reply.latency_ms = (perf_counter_ns() - start) // 1_000_000
+                    if observe:
+                        observe(reply)
                     if not reply.content.strip():
                         raise InvalidOutput()
                     if schema is not None:

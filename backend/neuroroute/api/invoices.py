@@ -1,6 +1,9 @@
 import anyio
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+from pydantic_core import to_jsonable_python
+
+from neuroroute.invoices.process import ProcessRequest, process
 
 from neuroroute.invoices.schemas import InvoiceExtractionRequest, InvoiceExtractionResult
 from neuroroute.invoices.service import InvoiceInputError, extract_invoice
@@ -10,6 +13,17 @@ from neuroroute.validation.service import validate_invoice
 
 
 router = APIRouter()
+
+
+@router.post("/invoices/process", tags=["invoices"])
+async def routed_invoice(request: Request, body: ProcessRequest):
+    state = request.app.state
+    document = state.documents.get(body.document_id)
+    if document is None:
+        return error(404, "DOCUMENT_NOT_FOUND")
+    report = await process(document, body, state.catalog, state.engine,
+                           state.settings.validation_tolerance_minor_units)
+    return to_jsonable_python(report)
 
 
 def error(status: int, code: str) -> JSONResponse:
