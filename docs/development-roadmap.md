@@ -1,5 +1,9 @@
 # Development roadmap
 
+## NR-011
+
+Verified locally on the NR-010 baseline `1dafa6b`. Five optional STDIO tools share the running API through loopback HTTPX. Workflows are local-only and human decisions stay in FastAPI. Assistant approval behavior is unverified and NR-009 live evaluation remains blocked. [Decision and usage](decisions/NR-011-mcp-integration.md)
+
 ## NR-010
 
 Added an opt-in LangGraph invoice workflow on verified NR-009 commit 404ae34. Review resumption preserves the automated verdict and never redispatches inference. Live model evaluation remains blocked. [Decision and usage](decisions/NR-010-langgraph-workflow.md)
@@ -20,6 +24,6 @@ NR-006 explicit execution and NR-007 bounded routing passed mocked integration t
 | NR-006 and NR-007 | Verified with mocks | Explicit provider execution, bounded routing and escalation |
 | NR-008 benchmark | Verified in simulation | Fixed and routed trials against frozen synthetic answers |
 | Live evaluation | Planned | Reproduce paired comparisons with local models and independently annotated documents |
-| Persistence and integrations | Planned | Introduce PostgreSQL, Redis, MCP, agent workflows, and the React/TypeScript interface as workloads require them |
+| Persistence and integrations | Planned | Consider PostgreSQL, Redis, additional agent workflows and a React/TypeScript interface as workloads require them |
 
 Verify the local model against synthetic reference cases before measuring accuracy, latency, or cost. Later milestones need their own acceptance criteria.

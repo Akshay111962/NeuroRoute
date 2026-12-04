@@ -1,5 +1,9 @@
 # NeuroRoute architecture
 
+## NR-011
+
+Verified locally on the NR-010 baseline `1dafa6b`. Five optional STDIO tools share the running API through loopback HTTPX. Workflows are local-only and human decisions stay in FastAPI. Assistant approval behavior is unverified and NR-009 live evaluation remains blocked. [Decision and usage](decisions/NR-011-mcp-integration.md)
+
 ## NR-010
 
 Added an opt-in LangGraph invoice workflow on verified NR-009 commit 404ae34. Review resumption preserves the automated verdict and never redispatches inference. Live model evaluation remains blocked. [Decision and usage](decisions/NR-010-langgraph-workflow.md)
@@ -27,7 +31,7 @@ One Python package under `backend/neuroroute` provides a FastAPI service and its
 | `routing` | Model catalog, Decimal pricing, deterministic selection and bounded execution via a workload validator |
 | `benchmarking` | Local experiment runner, independent annotation scoring, paired statistics and reporting |
 | `quality` | Reserved for evaluating workload outputs |
-| `mcp` | Reserved for the MCP adapter |
+| `mcp` | Optional STDIO adapter, local file access checks and filtered loopback HTTP responses |
 | `workflows` | Optional state graph, in-memory checkpoints and human decisions |
 | `database` | Reserved for persistence adapters |
 

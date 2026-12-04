@@ -2,6 +2,8 @@
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
+**NR-011 · Local MCP adapter.** Five tools can query a running NeuroRoute API, parse an approved PDF, start a local-only workflow and inspect its status. Verified with MCP Inspector and synthetic tests. [Setup, tool contracts and host approval settings](docs/decisions/NR-011-mcp-integration.md)
+
 **NR-010 · Optional invoice review workflow.** A local LangGraph workflow can pause for a human decision after routed processing. It preserves the original extraction and validation. [Enable the workflow](#review-an-invoice-workflow)
 
 **NR-009 · Local evaluation readiness.** The benchmark supports local model discovery, authorized annotations and paired evaluation. Live inference is blocked by missing models and invoices. [Setup, measurements and permissions](docs/decisions/NR-009-live-local-evaluation.md)
@@ -220,12 +222,26 @@ In Swagger UI, submit a recent document ID and routing policy to the workflow st
 
 Use one trusted local process. Workflows and results disappear on restart. The default review window is 600 seconds and requires the original cached document to remain available. No authentication, transaction authorization or background queue is provided. [Graph, API examples and safety limits](docs/decisions/NR-010-langgraph-workflow.md)
 
+### Connect a local MCP host
+
+Install the optional adapter and workflow in the project environment. In PowerShell, run
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[mcp,workflow]"
+$env:NEUROROUTE_WORKFLOWS_ENABLED = "true"
+.\.venv\Scripts\python.exe -m neuroroute
+```
+
+Keep this API process running. In the host, register the same Python executable with arguments `-m neuroroute.mcp_server` over STDIO. Start with `neuroroute_health`. Sensitive calls require approval prompts, and parsing also requires an explicitly allowed folder. Tool results can enter the host model's context. Review decisions remain in FastAPI. [Configure Codex or supported ChatGPT desktop clients](docs/decisions/NR-011-mcp-integration.md#connect-a-host)
+
 ## Architecture
 
 NeuroRoute is a modular monolith. The HTTP service starts a short-lived native parser for each PDF and a separate OCR worker only when needed. The invoice and execution contracts can also be imported directly from Python.
 
 ```mermaid
 flowchart TB
+    Host["Optional MCP host"] -->|STDIO| Adapter["Five tools, local-only workflows"]
+    Adapter -->|HTTPX on loopback| Server
     subgraph runtime["Local HTTP service"]
         Entry["Python entry point"] -->|configures| Server["Uvicorn and FastAPI"]
         Server --> Health["Health routes"]
@@ -271,7 +287,7 @@ The invoice contract covers identifiers, dates, parties, taxes, charges, payment
 | Financial validation | Python Decimal, Babel currency precision, deterministic rules | Broader layout and tax support |
 | Testing | pytest, HTTPX, AnyIO | Invoice reference cases and workload evaluation |
 | Data and background work | — | PostgreSQL and Redis |
-| AI and agent integrations | Ollama and Groq adapters, structured output, optional LangGraph review workflow | Live evaluation and MCP Python SDK |
+| AI and agent integrations | Ollama and Groq adapters, structured output, optional LangGraph review and MCP SDK 2.3.0 over STDIO | Live evaluation and assistant verification |
 | Frontend | — | React and TypeScript |
 
 ### Repository structure
@@ -293,7 +309,8 @@ backend/
     benchmarking/  # Frozen datasets, runner, scoring, paired statistics and reports
     quality/       # Reserved for output evaluation
     database/      # Reserved for persistence
-    mcp/           # Reserved for MCP integration
+    mcp/           # Access controls, tools and filtered API results
+    mcp_server.py  # Local STDIO entry point
     workflows/     # Optional invoice graph, bounded state and manual review
   tests/           # API, configuration, and contract tests
 configs/           # Held-out mock benchmark configuration
@@ -346,8 +363,9 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Verified in simulation | NR-008 benchmarking | Frozen annotations, paired strategy comparisons and cost per correct result |
 | Blocked for live trials | NR-009 local evaluation | Model preflight and authorization workflow tested offline |
 | Verified with mocks | NR-010 review workflow | Local interruption, validated resumption and cancellation |
-| Planned | Integrations and interface | Persistence, background processing, MCP and dashboard |
+| Verified locally | NR-011 MCP | Five tools, Inspector discovery and live API health. Assistant connection unverified |
+| Planned | Integrations and interface | Persistence, background processing and dashboard |
 
-The latest backend suite passed 217 tests with the workflow and benchmark extras installed. Live inference and savings remain unmeasured. [Verification record](docs/implementation-status.md)
+The latest backend suite passed 245 tests with the MCP, workflow and benchmark extras installed. Live inference and savings remain unmeasured. [Verification record](docs/implementation-status.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

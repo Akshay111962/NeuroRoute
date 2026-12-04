@@ -1,5 +1,9 @@
 # Testing strategy
 
+## NR-011
+
+With the MCP, workflow, benchmark and test extras, `python -m pytest -q -s backend/tests/test_mcp.py` passed 28 tests in 12.89 s. The full backend suite passed 245 in 50.38 s (217 baseline + 28). `pip check` passed. Inspector listed five tools and successfully called health against the local API. No model was used. [Decision and usage](decisions/NR-011-mcp-integration.md)
+
 ## NR-010
 
 With the workflow extra installed, `python -m pytest -q -s backend/tests/test_workflows.py` passed 13 mocked tests in 6.21 s. The complete suite passed 217 in 32.59 s. Dependency checks passed. [Decision and usage](decisions/NR-010-langgraph-workflow.md)

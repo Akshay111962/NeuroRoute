@@ -1,1 +1,1 @@
-"""Reserved for MCP integration."""
+"""Local STDIO adapter for the existing NeuroRoute HTTP service."""
