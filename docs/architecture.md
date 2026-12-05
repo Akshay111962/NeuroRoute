@@ -1,5 +1,9 @@
 # NeuroRoute architecture
 
+## NR-017
+
+Local mode is unchanged. Remote mode registers only two health handlers and initializes a bounded issuer key cache. API dependencies use shared token verification and scope checks. [Authentication design](decisions/NR-017-api-authentication.md)
+
 ## NR-016 · Proposed public service
 
 The [remote architecture](decisions/NR-016-public-mcp-architecture.md) proposes authenticated Streamable HTTP, a separate browser upload and review flow, shared service authorization and durable work. The [security design](decisions/NR-016-security-design.md) defines ownership and one-use approvals. The [technology review](decisions/NR-016-technology-research.md) compares identity, storage and hosting choices.

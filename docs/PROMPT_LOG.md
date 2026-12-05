@@ -1,5 +1,9 @@
 # Prompt log
 
+## NR-017
+
+[Full request](prompts/NR-017.md). Implemented a restricted remote API and tested signed synthetic tokens without creating a tenant or connecting an assistant. [Authentication design](decisions/NR-017-api-authentication.md)
+
 ## NR-016
 
 [Full request](prompts/NR-016.md). Reviewed local contracts and primary sources. Proposed a four-tool remote adapter, a human upload and review page, an external issuer and owner-scoped persistence. [Decision and implementation gates](decisions/NR-016-public-mcp-architecture.md). Await architecture approval before NR-017.

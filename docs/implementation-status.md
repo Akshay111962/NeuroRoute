@@ -1,5 +1,9 @@
 # Implementation status
 
+## NR-017
+
+Remote health authentication implemented offline. Live Auth0, tenant isolation, remote MCP and deployment remain unverified or unimplemented. [Verification](decisions/NR-017-verification.md) [Authentication design](decisions/NR-017-api-authentication.md)
+
 ## NR-016
 
 **Design complete, approval pending.** [Architecture and gates](decisions/NR-016-public-mcp-architecture.md) · [Research and costs](decisions/NR-016-technology-research.md) · [Threat model](decisions/NR-016-security-design.md). Remote authentication, storage, uploads, deployment and client trials are planned. No code, packages or active settings changed. No runtime tests or client connections were performed for this design.

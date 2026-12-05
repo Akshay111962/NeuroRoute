@@ -1,5 +1,7 @@
 # NeuroRoute
 
+**NR-017 · API authentication verified offline.** Local mode remains the default. Remote mode exposes only public and scope-protected health checks. [Configuration and limitations](docs/decisions/NR-017-api-authentication.md)
+
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
 **NR-016 · Public remote MCP design only.** The proposal covers authenticated access, secure browser uploads and durable invoice workflows. No remote endpoint is available. [Architecture and roadmap](docs/decisions/NR-016-public-mcp-architecture.md) · [Security](docs/decisions/NR-016-security-design.md) · [Technology and costs](docs/decisions/NR-016-technology-research.md)
@@ -78,6 +80,8 @@ Defaults work for local development. To override them, copy [.env.example](.env.
 | `NEUROROUTE_VALIDATION_TOLERANCE_MINOR_UNITS` | `0` | Inclusive arithmetic tolerance of 0–5 currency minor units |
 
 ### Available API endpoints
+
+The inventory below applies to local mode. With `NEUROROUTE_AUTH_MODE=remote`, only `GET /health` and `GET /api/v1/health` exist. The latter requires a verified bearer token with `service:read`. See the [required issuer settings](docs/decisions/NR-017-api-authentication.md#configuration).
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -313,6 +317,7 @@ backend/
     main.py        # FastAPI application factory
     api/           # Health, PDF intake, invoice extraction, and exception handlers
     core/          # Settings, logging, shared validation types
+    security/      # JWT verification, JWKS cache and authorization policy
     documents/     # PDF parser, selective OCR, worker lifecycle, and evidence
     invoices/      # Contracts, prompts, evidence, normalization, and extraction
     validation/    # Source checks, financial rules, and validation reports
@@ -382,9 +387,10 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Server PASS, host BLOCKED | NR-013 MCP security | Expiring grants, atomic replay protection and file integrity checks. Effective CLI flags inspected, runtime tool inventory unverified |
 | Host BLOCKED | NR-014 isolated Codex verification | Five mock schemas verified. Execution and delegation declarations require investigation before human approval testing |
 | Integration BLOCKED | NR-015 stable Codex assessment | Side-by-side diagnostics completed. Nested permissions and human denial remain unverified |
-| Design pending approval | NR-016 public remote MCP | API security, multi-user storage and remote client support proposed for NR-017 through NR-022 |
+| Design | NR-016 public remote MCP | Multi-user storage and remote clients remain planned |
+| Verified offline | NR-017 API security | Restricted remote health routes. Live Auth0 untested |
 | Planned | Integrations and interface | Persistence, background processing and dashboard |
 
-The latest backend suite passed 255 tests, including 38 focused MCP and probe tests. Live inference and savings remain unmeasured. [Verification record](docs/implementation-status.md)
+The latest backend suite passed 318 tests, including 63 authentication tests and 38 MCP and probe tests. Live inference and savings remain unmeasured. [Verification record](docs/decisions/NR-017-verification.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

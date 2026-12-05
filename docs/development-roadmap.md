@@ -2,7 +2,7 @@
 
 ## NR-016 · Proposed remote MCP sequence
 
-Design only. Approval is required before NR-017. Each phase depends on the preceding [acceptance gate](decisions/NR-016-public-mcp-architecture.md#implementation-gates). No implementation phase has started.
+[NR-017](decisions/NR-017-verification.md) implemented health-only authentication offline. NR-018 through NR-022 remain planned. Each phase depends on the preceding [acceptance gate](decisions/NR-016-public-mcp-architecture.md#implementation-gates).
 
 | Phase | Planned deliverable |
 | --- | --- |

@@ -13,6 +13,12 @@ The [PyPI release feed](https://pypi.org/pypi/mcp/json) reported [2.3.0](https:/
 
 ## External authorization server
 
+### NR-017 registration clarification
+
+[Auth0 manual CIMD](https://auth0.com/blog/registering-mcp-clients-with-cimd-in-auth0/) permits reviewed metadata URL imports without open dynamic registration. Refresh imported metadata and keys manually. Confirm the exact signed RFC 9068 client_id, potentially the metadata URL, before allowlisting. Dynamic CIMD is early access. Auth0 documents Enterprise requirements for confidential private_key_jwt and restrictions with active Rules. Verify entitlements before use.
+
+For [ChatGPT](https://developers.openai.com/plugins/build/auth) and [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), independently verify predefined, CIMD or DCR support and copy the exact callback URI shown by each client. Never wildcard redirects. Keep dynamic registration off. [NR-017 resource and token settings](NR-017-api-authentication.md#future-live-integration)
+
 Require authorization code with S256 PKCE, issuer discovery, exact redirects, asymmetric access tokens verifiable against issuer signing keys, exact resource audience and delegated permissions. NeuroRoute serves protected resource metadata regardless of provider. OAuth 2.1 here describes a security profile to verify end to end. A vendor's OAuth label is insufficient.
 
 | Provider | Registration and resource support | User and token lifecycle | Cost, complexity and suitability |

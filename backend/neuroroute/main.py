@@ -3,7 +3,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from anyio import CapacityLimiter
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from httpx import AsyncClient
 
 from neuroroute.api import documents, health, inference, invoices
 from neuroroute.api.errors import register_exception_handlers
@@ -15,6 +16,10 @@ from neuroroute.providers.groq import GroqCloud
 from neuroroute.providers.registry import ExecutionService
 from neuroroute.routing.contracts import Catalog
 from neuroroute.providers.ollama import LocalOllama
+from neuroroute.security.dependencies import require_scopes, security_error
+from neuroroute.security.jwks import KeyCache
+from neuroroute.security.policy import AccessDenied, InvalidToken, KeysUnavailable
+from neuroroute.security.tokens import TokenVerifier
 
 
 logger = logging.getLogger("neuroroute")
@@ -33,7 +38,40 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.info("Application stopped", extra={"event": "application_stopped"})
 
 
+@asynccontextmanager
+async def remote_lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = app.state.settings
+    async with AsyncClient(
+        timeout=settings.auth_http_timeout_seconds, trust_env=False, follow_redirects=False
+    ) as client:
+        app.state.verifier = TokenVerifier(settings, KeyCache(settings, client))
+        logger.info("Application started", extra={"event": "application_started"})
+        try:
+            yield
+        finally:
+            del app.state.verifier
+            logger.info("Application stopped", extra={"event": "application_stopped"})
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    if settings.auth_mode != "local":
+        app = FastAPI(
+            title="NeuroRoute", version="1", lifespan=remote_lifespan, redirect_slashes=False,
+            openapi_url=None, docs_url=None, redoc_url=None,
+        )
+        app.state.settings = Settings.model_validate(settings.model_dump())
+        register_exception_handlers(app)
+        for error in (InvalidToken, AccessDenied, KeysUnavailable):
+            app.add_exception_handler(error, security_error)
+        # Explicit handlers. Future additions to local routers cannot leak into remote mode.
+        app.add_api_route("/health", health.health, methods=["GET"])
+        app.add_api_route(
+            "/api/v1/health", health.health, methods=["GET"],
+            dependencies=[Depends(require_scopes("service:read"))],
+        )
+        return app
+
     app = FastAPI(
         title="NeuroRoute",
         version="1",
@@ -42,7 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         swagger_ui_oauth2_redirect_url=None,
     )
     register_exception_handlers(app)
-    app.state.settings = settings or Settings()
+    app.state.settings = settings
     app.state.pdf_slots = CapacityLimiter(2)
     app.state.documents = DocumentStore(app.state.settings.document_ttl_seconds)
     app.state.engine = ExecutionService(app.state.settings, {
