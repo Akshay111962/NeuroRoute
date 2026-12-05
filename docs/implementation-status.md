@@ -1,5 +1,9 @@
 # Implementation status
 
+## NR-015
+
+**B · HOST INTEGRATION BLOCKED.** Stable Codex 0.174.0 and the installed alpha produced the same offline inventory and zero mock dispatches. Nested and delegated permissions remain unverified. Suspend Codex integration. The existing probe test passed in 4.65 s. No runtime or test infrastructure changed. [Assessment and evidence](decisions/NR-015-stable-host-assessment.md)
+
 ## NR-014
 
 **HOST SECURITY BLOCKED.** The diagnostic input declared execution and agent tools despite the isolated flags. No interactive session was started. Captured pytest summaries were `1 passed in 4.93s` for the probe, `38 passed in 19.50s` for the focused suite and `255 passed in 42.80s` for the full backend suite. The full suite includes the 254-case baseline and one new probe case. [Host inventory and security matrix](decisions/NR-014-host-verification.md)

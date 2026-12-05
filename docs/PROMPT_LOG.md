@@ -1,5 +1,9 @@
 # Prompt log
 
+## NR-015
+
+[Full request](prompts/NR-015.md). The operator authorized a temporary official stable binary and offline mock test after initially selecting source review only. Verified the archive digest, compared both builds and removed the temporary binary. No assistant connection or human approval test occurred. [Decision and evidence](decisions/NR-015-stable-host-assessment.md)
+
 ## NR-014
 
 [Full request](prompts/NR-014.md). Inspected the installed CLI using a disposable mock-only configuration. Stopped before human approval testing because the runtime inventory was incomplete. Production code and active settings are unchanged. [Host inventory and security matrix](decisions/NR-014-host-verification.md)

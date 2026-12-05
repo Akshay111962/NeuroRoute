@@ -2,6 +2,8 @@
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
+**NR-015 · Codex integration suspended.** Stable 0.174.0 and the installed alpha produced identical offline tool inventories. Neither established the full permissions of nested or delegated tools. Keep NeuroRoute disconnected. [Stable compatibility assessment](docs/decisions/NR-015-stable-host-assessment.md)
+
 **NR-014 · Host security blocked.** An isolated Codex diagnostic declared execution and delegation tools despite disabled flags. The complete runtime inventory and human approval behavior remain unverified. Keep NeuroRoute disconnected. [Mock-only checks, evidence and stop conditions](docs/decisions/NR-014-host-verification.md)
 
 **NR-013 · MCP security.** PDF uploads, workflow starts and individual field disclosures require separate, single-use terminal grants. The isolated Codex example requests human approval for all five tools. **Host security remains blocked** until runtime restrictions and real denial behavior are verified. [Security matrix, CLI and current runbook](docs/decisions/NR-013-security-remediation.md)
@@ -377,6 +379,7 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Offline PASS, interactive BLOCKED | NR-012 host verification | Synthetic parsing, local mock workflow, field disclosure and separate review outcomes tested. Human consent unverified |
 | Server PASS, host BLOCKED | NR-013 MCP security | Expiring grants, atomic replay protection and file integrity checks. Effective CLI flags inspected, runtime tool inventory unverified |
 | Host BLOCKED | NR-014 isolated Codex verification | Five mock schemas verified. Execution and delegation declarations require investigation before human approval testing |
+| Integration BLOCKED | NR-015 stable Codex assessment | Side-by-side diagnostics completed. Nested permissions and human denial remain unverified |
 | Planned | Integrations and interface | Persistence, background processing and dashboard |
 
 The latest backend suite passed 255 tests, including 38 focused MCP and probe tests. Live inference and savings remain unmeasured. [Verification record](docs/implementation-status.md)
