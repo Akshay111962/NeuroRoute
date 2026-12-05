@@ -1,8 +1,8 @@
 # NeuroRoute
 
-**NR-018 · partially complete.** JWT identifier and bearer error checks passed offline. Persistence, ownership and uploads remain pending. [Verification](docs/decisions/NR-018-verification.md)
+**NR-018 · partially complete.** Opt-in uploads, owner policies, a parsing worker and internal workflow recovery are implemented. Real Supabase verification is pending. [Setup and API](docs/decisions/NR-018-persistence-ownership.md) [Verification](docs/decisions/NR-018-verification.md)
 
-**NR-017 · API authentication verified offline.** Local mode remains the default. Remote mode exposes only public and scope-protected health checks. [Configuration and limitations](docs/decisions/NR-017-api-authentication.md)
+**NR-017 · API authentication verified offline.** Local mode remains the default. By default, remote mode exposes only public and scope-protected health checks. [Configuration and limitations](docs/decisions/NR-017-api-authentication.md)
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
@@ -83,7 +83,7 @@ Defaults work for local development. To override them, copy [.env.example](.env.
 
 ### Available API endpoints
 
-The inventory below applies to local mode. With `NEUROROUTE_AUTH_MODE=remote`, only `GET /health` and `GET /api/v1/health` exist. The latter requires a verified bearer token with `service:read`. See the [required issuer settings](docs/decisions/NR-017-api-authentication.md#configuration).
+The inventory below applies to local mode. With `NEUROROUTE_AUTH_MODE=remote` and uploads disabled, only `GET /health` and `GET /api/v1/health` exist. The latter requires a verified bearer token with `service:read`. See the [required issuer settings](docs/decisions/NR-017-api-authentication.md#configuration).
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -306,7 +306,7 @@ The invoice contract covers identifiers, dates, parties, taxes, charges, payment
 | Document intake | pypdf, Starlette, python-multipart, AnyIO; optional pypdfium2 and PaddleOCR | Advanced layout analysis |
 | Financial validation | Python Decimal, Babel currency precision, deterministic rules | Broader layout and tax support |
 | Testing | pytest, HTTPX, AnyIO | Invoice reference cases and workload evaluation |
-| Data and background work | — | PostgreSQL and Redis |
+| Data and background work | PostgreSQL queue and private Storage adapter | Live Supabase verification |
 | AI and agent integrations | Ollama and Groq adapters, structured output, optional LangGraph review and MCP SDK 2.3.0 over STDIO | Live evaluation and assistant verification |
 | Frontend | — | React and TypeScript |
 
@@ -329,7 +329,7 @@ backend/
     routing/       # Catalog, pricing, eligibility, execution trace and bounded escalation
     benchmarking/  # Frozen datasets, runner, scoring, paired statistics and reports
     quality/       # Reserved for output evaluation
-    database/      # Reserved for persistence
+    database/      # PostgreSQL pools, checkpoints and private storage
     mcp/           # Access controls, tools and filtered API results
     mcp_server.py  # Local STDIO entry point
     workflows/     # Optional invoice graph, bounded state and manual review
@@ -393,6 +393,6 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Verified offline | NR-017 API security | Restricted remote health routes. Live Auth0 untested |
 | Planned | Integrations and interface | Persistence, background processing and dashboard |
 
-The latest backend suite passed 333 tests, including 78 authentication tests. Live inference and savings remain unmeasured. [Verification record](docs/decisions/NR-018-verification.md)
+The combined suite passed 353 tests, including 333 backend tests and 20 persistence tests. Storage responses and inference were simulated. Live savings remain unmeasured. [Verification record](docs/decisions/NR-018-verification.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

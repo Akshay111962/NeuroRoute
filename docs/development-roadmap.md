@@ -1,10 +1,10 @@
 # Development roadmap
 
-**NR-018 · partially complete.** JWT identifier and bearer error checks passed offline. Persistence, ownership and uploads remain pending. [Verification](decisions/NR-018-verification.md)
+**NR-018 · partially complete.** Opt-in uploads, owner policies, a parsing worker and internal workflow recovery are implemented. Real Supabase verification is pending. [Setup and API](decisions/NR-018-persistence-ownership.md) [Verification](decisions/NR-018-verification.md)
 
 ## NR-016 · Proposed remote MCP sequence
 
-[NR-017](decisions/NR-017-verification.md) implemented health-only authentication offline. NR-018 through NR-022 remain planned. Each phase depends on the preceding [acceptance gate](decisions/NR-016-public-mcp-architecture.md#implementation-gates).
+[NR-017](decisions/NR-017-verification.md) implemented health-only authentication offline. NR-019 through NR-022 remain planned. Each phase depends on the preceding [acceptance gate](decisions/NR-016-public-mcp-architecture.md#implementation-gates).
 
 | Phase | Planned deliverable |
 | --- | --- |
@@ -49,6 +49,6 @@ NR-006 explicit execution and NR-007 bounded routing passed mocked integration t
 | NR-006 and NR-007 | Verified with mocks | Explicit provider execution, bounded routing and escalation |
 | NR-008 benchmark | Verified in simulation | Fixed and routed trials against frozen synthetic answers |
 | Live evaluation | Planned | Reproduce paired comparisons with local models and independently annotated documents |
-| Persistence and integrations | Planned | PostgreSQL and private objects are proposed for NR-018. Redis and a full dashboard remain outside this sequence |
+| Persistence and integrations | Partial | NR-018 adds PostgreSQL and a private storage adapter. Redis and a full dashboard remain outside this sequence |
 
 Verify the local model against synthetic reference cases before measuring accuracy, latency, or cost. Later milestones need their own acceptance criteria.

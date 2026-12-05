@@ -1,10 +1,10 @@
 # NeuroRoute architecture
 
-**NR-018 · partially complete.** JWT identifier and bearer error checks passed offline. Persistence, ownership and uploads remain pending. [Verification](decisions/NR-018-verification.md)
+**NR-018 · partially complete.** Opt-in uploads, owner policies, a parsing worker and internal workflow recovery are implemented. Real Supabase verification is pending. [Setup and API](decisions/NR-018-persistence-ownership.md) [Verification](decisions/NR-018-verification.md)
 
 ## NR-017
 
-Local mode is unchanged. Remote mode registers only two health handlers and initializes a bounded issuer key cache. API dependencies use shared token verification and scope checks. [Authentication design](decisions/NR-017-api-authentication.md)
+Local mode is unchanged. By default, remote mode registers only two health handlers and initializes a bounded issuer key cache. API dependencies use shared token verification and scope checks. [Authentication design](decisions/NR-017-api-authentication.md)
 
 ## NR-016 · Proposed public service
 
@@ -53,9 +53,9 @@ One Python package under `backend/neuroroute` provides a FastAPI service and its
 | `quality` | Reserved for evaluating workload outputs |
 | `mcp` | Optional STDIO adapter, local file access checks and filtered loopback HTTP responses |
 | `workflows` | Optional state graph, in-memory checkpoints and human decisions |
-| `database` | Reserved for persistence adapters |
+| `database` | PostgreSQL pools, checkpoints and private storage |
 
-The invoice module imports document evidence and task metadata. Task metadata imports provider usage, which imports cost measurements. The execution, provider, and cost modules can serve another workload without importing invoices. Future PostgreSQL and Redis integrations belong behind these module boundaries.
+The invoice module imports document evidence and task metadata. Task metadata imports provider usage, which imports cost measurements. The execution, provider, and cost modules can serve another workload without importing invoices. Persistent services remain behind these module boundaries.
 
 ## Contract semantics
 
