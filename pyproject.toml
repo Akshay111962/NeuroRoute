@@ -25,6 +25,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+persistence = ["psycopg[binary]==3.3.9", "psycopg-pool==3.3.3", "langgraph==1.2.25", "langgraph-checkpoint-postgres==3.2.1"]
 mcp = ["mcp==2.3.0"]
 workflow = ["langgraph==1.2.25"]
 local-eval = ["psutil==7.2.2", "nvidia-ml-py==13.615.71"]

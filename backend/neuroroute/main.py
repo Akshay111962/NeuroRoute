@@ -47,7 +47,18 @@ async def remote_lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.verifier = TokenVerifier(settings, KeyCache(settings, client))
         logger.info("Application started", extra={"event": "application_started"})
         try:
-            yield
+            if settings.remote_uploads_enabled:
+                from neuroroute.database.storage import resources
+
+                async with resources("nr_web") as services:
+                    app.state.services = services
+                    app.state.pdf_slots = CapacityLimiter(2)
+                    try:
+                        yield
+                    finally:
+                        del app.state.services
+            else:
+                yield
         finally:
             del app.state.verifier
             logger.info("Application stopped", extra={"event": "application_stopped"})
@@ -70,6 +81,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "/api/v1/health", health.health, methods=["GET"],
             dependencies=[Depends(require_scopes("service:read"))],
         )
+        if app.state.settings.remote_uploads_enabled:
+            from neuroroute.api.uploads import router
+
+            app.include_router(router, prefix="/api/v1")
         return app
 
     app = FastAPI(

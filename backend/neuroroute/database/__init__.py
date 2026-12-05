@@ -1,1 +1,1 @@
-"""Reserved for persistence adapters."""
+"""Optional PostgreSQL persistence and private object storage."""

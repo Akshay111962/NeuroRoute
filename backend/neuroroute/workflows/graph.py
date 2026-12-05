@@ -12,7 +12,7 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def build(service):
+def build(service, *, persisted=False):
     def record(state):
         return service.records[state["workflow_id"]]
 
@@ -35,7 +35,10 @@ def build(service):
             return {"error_code": "EXECUTION_UNCERTAIN"}
         finally:
             entry.routed_ms = (perf_counter() - start) * 1000
-        trace = entry.execution["trace"]
+        return execution_reference(state)
+
+    def execution_reference(state):
+        trace = record(state).execution["trace"]
         return dict(
             task_id=str(trace["task_id"]),
             execution_trace_reference=str(trace["task_id"]),
@@ -79,7 +82,7 @@ def build(service):
         return dict(current_stage="finished", completion_time=now())
 
     graph = StateGraph(State)
-    graph.add_node("execute", execute)
+    graph.add_node("execute", execution_reference if persisted else execute)
     graph.add_node("evaluate", evaluate)
     graph.add_node("review", review)
     graph.add_node("finalize", finalize)

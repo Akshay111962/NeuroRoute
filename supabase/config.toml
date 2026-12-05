@@ -1,0 +1,7 @@
+project_id = "neuroroute"
+[db]
+major_version = 17
+[storage.buckets.invoice-quarantine]
+public = false
+file_size_limit = "10MiB"
+allowed_mime_types = ["application/pdf"]

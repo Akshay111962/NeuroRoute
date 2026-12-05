@@ -21,6 +21,14 @@ def trusted_origin(value: str) -> str:
 
 
 class Settings(BaseSettings):
+    remote_uploads_enabled: bool = False
+
+    @model_validator(mode="after")
+    def require_remote_upload_mode(self):
+        if self.remote_uploads_enabled and self.auth_mode != "remote":
+            raise ValueError("Persistent uploads require remote authentication")
+        return self
+
     model_config = SettingsConfigDict(
         populate_by_name=True,
         env_prefix="NEUROROUTE_",

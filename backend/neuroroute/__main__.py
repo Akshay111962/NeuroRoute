@@ -13,6 +13,7 @@ def main() -> None:
         port=settings.port,
         log_config=logging_config(settings.log_level),
         access_log=False,
+        loop="asyncio:SelectorEventLoop" if settings.remote_uploads_enabled else "auto",
     )
 
 
