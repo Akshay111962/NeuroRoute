@@ -11,7 +11,8 @@ pytest.importorskip("mcp")
 from mcp import Client
 from neuroroute.core.config import Settings
 from neuroroute.main import create_app
-from neuroroute.mcp.access import Config
+from neuroroute.mcp import authorization as grants
+from neuroroute.mcp.access import AdapterError, Config
 from neuroroute.mcp.server import START, create_server
 from test_pdf_intake import pdf
 
@@ -52,11 +53,10 @@ def test_destination(url):
 
 
 @pytest.mark.anyio
-async def test_discovery_and_api(tmp_path):
+async def test_discovery_and_api(tmp_path, grant):
     app = create_app(Settings(workflows_enabled=False))
-    server = create_server(
-        Config(allowed_dirs=str(tmp_path), host_prompts_enabled=True), httpx.ASGITransport(app)
-    )
+    config = Config(allowed_dirs=str(tmp_path))
+    server = create_server(config, httpx.ASGITransport(app))
     async with Client(server) as client:
         tools = (await client.list_tools()).tools
         assert {t.name for t in tools} == {"neuroroute_" + n for n in NAMES}
@@ -66,10 +66,12 @@ async def test_discovery_and_api(tmp_path):
         assert len((await call(client, "list_providers")).structured_content["providers"]) == 2
         file = tmp_path / "sample.pdf"
         file.write_bytes(pdf(MARKER))
+        grant(config, grants.parse(config, file))
         result = await call(client, "parse_invoice_pdf", file_path=str(file))
         assert not result.is_error, result
         assert result.structured_content["page_count"] == 1 and MARKER not in str(result)
         key = result.structured_content["document_id"]
+        grant(config, grants.start(config, key))
         assert "WORKFLOWS_DISABLED" in str(await call(client, "start_invoice_workflow", document_id=key))
 
 
@@ -92,7 +94,7 @@ async def test_discovery_and_api(tmp_path):
         "type",
     ],
 )
-async def test_pdf_guards(tmp_path, case):
+async def test_pdf_guards(tmp_path, case, grant):
     allowed = tmp_path / "safe"
     allowed.mkdir()
     outside = tmp_path / "other"
@@ -131,9 +133,13 @@ async def test_pdf_guards(tmp_path, case):
 
     config = Config(
         allowed_dirs="" if case == "unset" else str(allowed),
-        host_prompts_enabled=case != "denied",
         NEUROROUTE_PDF_MAX_BYTES=2 if case == "size" else 100,
     )
+    if case in {"extra", "type"}:
+        grant(config, grants.parse(config, file))
+    elif case != "denied":
+        with pytest.raises(AdapterError):
+            grant(config, grants.parse(config, arg))
     async with Client(create_server(config, httpx.MockTransport(handler))) as client:
         response = await call(
             client, "parse_invoice_pdf", file_path=arg, **({"extra": 1} if case == "extra" else {})
@@ -169,7 +175,7 @@ async def test_safe_errors(case, code, caplog):
 
 
 @pytest.mark.anyio
-async def test_minimal_workflow_requests():
+async def test_minimal_workflow_requests(grant):
     doc = str(uuid4())
     calls = []
 
@@ -220,9 +226,9 @@ async def test_minimal_workflow_requests():
             ),
         )
 
-    async with Client(
-        create_server(Config(host_prompts_enabled=True), httpx.MockTransport(handler))
-    ) as client:
+    config = Config()
+    grant(config, grants.start(config, doc))
+    async with Client(create_server(config, httpx.MockTransport(handler))) as client:
         for args in [dict(document_id=doc, local_only=False), dict(document_id=MARKER)]:
             r = await call(client, "start_invoice_workflow", **args)
             assert r.is_error and MARKER not in str(r)
@@ -233,15 +239,17 @@ async def test_minimal_workflow_requests():
         assert r.structured_content["review_required"] and MARKER not in str(r)
         r = await call(client, "get_workflow_status", workflow_id=key)
         assert r.structured_content["findings"] and MARKER not in str(r) and "INV-42" not in str(r)
+        grant(config, grants.status(config, key, "invoice_number"))
         r = await call(client, "get_workflow_status", workflow_id=key, field="invoice_number")
         assert "INV-42" in str(r) and MARKER not in str(r)
+        grant(config, grants.status(config, key, "vendor_name"))
         r = await call(client, "get_workflow_status", workflow_id=key, field="vendor_name")
         assert r.is_error and MARKER not in str(r)
         assert calls.count(START) == 1
 
 
 @pytest.mark.anyio
-async def test_uncertain_start_no_retry():
+async def test_uncertain_start_no_retry(grant):
     keys = []
 
     def handler(req):
@@ -250,15 +258,18 @@ async def test_uncertain_start_no_retry():
         keys.append(json.loads(req.content)["workflow_id"])
         raise httpx.ReadTimeout(MARKER)
 
-    async with Client(
-        create_server(Config(host_prompts_enabled=True), httpx.MockTransport(handler))
-    ) as client:
-        r = await call(client, "start_invoice_workflow", document_id=str(uuid4()))
+    config = Config()
+    key = str(uuid4())
+    grant(config, grants.start(config, key))
+    async with Client(create_server(config, httpx.MockTransport(handler))) as client:
+        r = await call(client, "start_invoice_workflow", document_id=key)
         assert r.is_error and len(keys) == 1 and keys[0] in str(r)
+        assert (await call(client, "start_invoice_workflow", document_id=key)).is_error
+        assert len(keys) == 1
 
 
 @pytest.mark.anyio
-async def test_shared_api_workflow_and_human_only_review():
+async def test_shared_api_workflow_and_human_only_review(grant):
     pytest.importorskip("langgraph.graph")
     from test_invoice_extraction import doc
 
@@ -266,7 +277,9 @@ async def test_shared_api_workflow_and_human_only_review():
     source = doc("")
     app.state.documents.add(source)
     transport = httpx.ASGITransport(app)
-    server = create_server(Config(host_prompts_enabled=True), transport)
+    config = Config()
+    grant(config, grants.start(config, source.document_id))
+    server = create_server(config, transport)
     async with app.router.lifespan_context(app), Client(server) as client:
         result = await call(client, "start_invoice_workflow", document_id=str(source.document_id))
         key = result.structured_content["workflow_id"]

@@ -17,18 +17,27 @@ pytest.importorskip("mcp")
 pytest.importorskip("langgraph.graph")
 from mcp import Client
 
+from neuroroute.mcp import authorization as grants
 from neuroroute.mcp.access import Config
 from neuroroute.routing.contracts import RoutingPolicy
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_demo_starts_locked():
+def test_demo_starts_locked(demo):
     config = tomllib.loads((ROOT / "configs/mcp-demo.example.toml").read_text())
     assert config["approvals_reviewer"] == "user" and config["approval_policy"] == "on-request"
     assert set(config["mcp_servers"]) == {"neuroroute"}
     host = config["mcp_servers"]["neuroroute"]
-    assert host["default_tools_approval_mode"] == "prompt" and "tools" not in host
-    assert host["env"]["NEUROROUTE_MCP_HOST_PROMPTS_ENABLED"] == "false"
+    assert config["sandbox_mode"] == "read-only" and config["web_search"] == "disabled"
+    assert config["features"] == dict.fromkeys([
+        "shell_tool", "apps", "plugins", "code_mode", "computer_use", "in_app_browser",
+        "multi_agent", "multi_agent_v2",
+    ], False)
+    assert host["default_tools_approval_mode"] == "prompt"
+    assert set(host["enabled_tools"]) == demo.TOOLS and len(host["enabled_tools"]) == 5
+    assert host["tools"] == {tool: {"approval_mode": "prompt"} for tool in demo.TOOLS}
+    assert "NEUROROUTE_MCP_HOST_PROMPTS_ENABLED" not in host["env"]
+    assert not any("grant" in p or "authoriz" in p for p in demo.demo_api().openapi()["paths"])
 
 
 @pytest.fixture
@@ -64,12 +73,13 @@ async def api(demo):
 
 
 @pytest.mark.anyio
-async def test_offline_synthetic_round_trip(api, demo, tmp_path):
+async def test_offline_synthetic_round_trip(api, demo, tmp_path, grant, monkeypatch):
     state, url = api
     folder = tmp_path / "invoices"
     demo.prepare(folder)
     events = io.StringIO()
-    config = Config(api_url=url, allowed_dirs=str(folder), host_prompts_enabled=False)
+    monkeypatch.setenv("NEUROROUTE_MCP_HOST_PROMPTS_ENABLED", "true")
+    config = Config(api_url=url, allowed_dirs=str(folder))
     counts = state.counts
     parse = "neuroroute_parse_invoice_pdf"
     start = "neuroroute_start_invoice_workflow"
@@ -86,15 +96,14 @@ async def test_offline_synthetic_round_trip(api, demo, tmp_path):
             (status, {"workflow_id": str(uuid4()), "field": "total_amount"}),
         ]:
             result = await client.call_tool(name, args)
-            assert result.is_error and "HOST_APPROVAL_SETUP_REQUIRED" in str(result)
+            assert result.is_error and "GRANT_STORE_UNAVAILABLE" in str(result)
         assert events.getvalue().splitlines() == [
             "neuroroute_health", "neuroroute_list_providers", parse, start, status
         ]
         assert counts["requests"] == 2 and counts["cached"] == counts["mock_calls"] == 0
 
     # Test fixture only. No host configuration or user decision is changed.
-    fixture = config.model_copy(update={"host_prompts_enabled": True})
-    async with Client(demo.demo_server(fixture, events)) as client, httpx.AsyncClient(
+    async with Client(demo.demo_server(config, events)) as client, httpx.AsyncClient(
         base_url=url, trust_env=False
     ) as reviewer:
         async def call(name, **args):
@@ -105,6 +114,7 @@ async def test_offline_synthetic_round_trip(api, demo, tmp_path):
         keys = set()
         for label, decision in [("normal", None), ("review", "REJECT"), ("review", "ACCEPT_FOR_MANUAL_USE")]:
             uploads = counts["/api/v1/documents/parse"]
+            grant(config, grants.parse(config, folder / f"{label}.pdf"))
             parsed = await call(parse, file_path=str(folder / f"{label}.pdf"))
             assert parsed["character_count"] > 0 and parsed["metadata"]["native_pages"] == 1
             assert set(parsed) == {
@@ -113,6 +123,7 @@ async def test_offline_synthetic_round_trip(api, demo, tmp_path):
             assert counts["/api/v1/documents/parse"] == counts["cached"] == uploads + 1
             truth = json.loads((folder / f"{label}.json").read_text())
             before = counts["mock_calls"]
+            grant(config, grants.start(config, parsed["document_id"]))
             entry = await call(start, document_id=parsed["document_id"])
             key = entry["workflow_id"]
             keys.add(key)
@@ -124,6 +135,7 @@ async def test_offline_synthetic_round_trip(api, demo, tmp_path):
             assert truth["invoice_number"] not in str(summary)
             if decision is None:
                 assert summary["workflow_status"] == "COMPLETED" and summary["validation_status"] == "VERIFIED"
+                grant(config, grants.status(config, key, "total_amount"))
                 selected = await call(status, workflow_id=key, field="total_amount")
                 assert set(selected["fields"]) == {"total_amount"}
                 amount = selected["fields"]["total_amount"]

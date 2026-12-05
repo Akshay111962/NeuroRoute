@@ -2,7 +2,9 @@
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
-**NR-012 · Offline approval testing.** A synthetic demo measures tool dispatches, API requests and mock provider calls. Real assistant verification is blocked. The installed CLI still reported an execution feature enabled, and no human approval or denial was observed. [Evidence and demo runbook](docs/decisions/NR-012-assistant-verification.md)
+**NR-013 · MCP security.** PDF uploads, workflow starts and individual field disclosures require separate, single-use terminal grants. The isolated Codex example requests human approval for all five tools. **Host security remains blocked** until runtime restrictions and real denial behavior are verified. [Security matrix, CLI and current runbook](docs/decisions/NR-013-security-remediation.md)
+
+**NR-012 · Offline approval testing.** A synthetic demo measures tool dispatches, API requests and mock provider calls. No human approval or denial was observed. [Historical evidence](docs/decisions/NR-012-assistant-verification.md)
 
 **NR-011 · Local MCP adapter.** Five tools can query a running NeuroRoute API, parse an approved PDF, start a local-only workflow and inspect its status. Verified with MCP Inspector and synthetic tests. [Setup, tool contracts and host approval settings](docs/decisions/NR-011-mcp-integration.md)
 
@@ -226,7 +228,7 @@ Use one trusted local process. Workflows and results disappear on restart. The d
 
 ### Connect a local MCP host
 
-For an offline trial, use the [mock-only demo](docs/decisions/NR-012-assistant-verification.md#offline-verification). Before connecting any assistant, verify restrictions on alternate tools and obtain the operator's permission. Keep sensitive calls disabled until fresh prompts and zero dispatch after denial have been demonstrated.
+Use the [offline verification procedure](docs/decisions/NR-013-security-remediation.md) first. Do not connect a host until its runtime inventory rules out alternate execution and the operator authorizes the session.
 
 Install the optional adapter and workflow in the project environment. In PowerShell, run
 
@@ -236,7 +238,7 @@ $env:NEUROROUTE_WORKFLOWS_ENABLED = "true"
 .\.venv\Scripts\python.exe -m neuroroute
 ```
 
-Keep this API process running. In the host, register the same Python executable with arguments `-m neuroroute.mcp_server` over STDIO. Start with `neuroroute_health`. Sensitive calls require approval prompts, and parsing also requires an explicitly allowed folder. Tool results can enter the host model's context. Review decisions remain in FastAPI. [Configure Codex or supported ChatGPT desktop clients](docs/decisions/NR-011-mcp-integration.md#connect-a-host)
+The standard STDIO entry point is `python -m neuroroute.mcp_server`. For verification, the [isolated example](configs/mcp-demo.example.toml) uses the demo wrapper and mock-only API. Do not run both APIs at once. Sensitive calls require a [terminal grant](docs/decisions/NR-013-security-remediation.md#terminal-grants) in addition to a host prompt. The old environment switch has no effect. PDF parsing also requires an explicitly allowed folder. Tool results can enter the host model's context. Human financial decisions remain in FastAPI.
 
 ## Architecture
 
@@ -245,6 +247,8 @@ NeuroRoute is a modular monolith. The HTTP service starts a short-lived native p
 ```mermaid
 flowchart TB
     Host["Optional MCP host"] -->|STDIO| Adapter["Five tools, local-only workflows"]
+    Operator["Operator terminal"] -->|one exact operation| Grants["Private SQLite grants"]
+    Adapter -->|consume before sensitive calls| Grants
     Adapter -->|HTTPX on loopback| Server
     subgraph runtime["Local HTTP service"]
         Entry["Python entry point"] -->|configures| Server["Uvicorn and FastAPI"]
@@ -369,8 +373,9 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Verified with mocks | NR-010 review workflow | Local interruption, validated resumption and cancellation |
 | Verified locally | NR-011 MCP | Five tools, Inspector discovery and live API health. Assistant connection unverified |
 | Offline PASS, interactive BLOCKED | NR-012 host verification | Synthetic parsing, local mock workflow, field disclosure and separate review outcomes tested. Human consent unverified |
+| Server PASS, host BLOCKED | NR-013 MCP security | Expiring grants, atomic replay protection and file integrity checks. Effective CLI flags inspected, runtime tool inventory unverified |
 | Planned | Integrations and interface | Persistence, background processing and dashboard |
 
-The latest backend suite passed 247 tests with the MCP, workflow and benchmark extras installed. Live inference and savings remain unmeasured. [Verification record](docs/implementation-status.md)
+The latest backend suite completed successfully with 254 cases collected, including 37 MCP cases. Live inference and savings remain unmeasured. [Verification record](docs/implementation-status.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

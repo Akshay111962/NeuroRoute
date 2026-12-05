@@ -53,33 +53,4 @@ S1 ran separately with a real STDIO subprocess and one temporary loopback API. T
 
 ## Manual runbook for a later authorized session
 
-**Stop here for offline-only work.** Get separate permission to connect, and later to unlock sensitive calls. Use an isolated host with verifiable restrictions. No user configuration, diagnostics, transcripts or invoices belong in Git.
-
-1. Prepare fixtures once. The script refuses to overwrite the invoice folder. If already prepared, inspect it locally and confirm it contains only the two synthetic PDFs and their JSON records. Start the mock-only API on a free loopback port 8000. Do not run a second API.
-
-   ```powershell
-   .\.venv\Scripts\python.exe tools/demo_mcp.py prepare
-   .\.venv\Scripts\python.exe tools/demo_mcp.py api
-   ```
-
-2. In a **new** PowerShell window, create an empty temporary Codex home outside the repository. Adjust paths in the temporary copy of the [example](../../configs/mcp-demo.example.toml). Do not copy tokens, approvals, other servers or existing settings.
-
-   ```powershell
-   $root = (Get-Location).Path
-   $env:CODEX_HOME = (New-Item -ItemType Directory (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))).FullName
-   Copy-Item configs/mcp-demo.example.toml "$env:CODEX_HOME\config.toml"
-   Set-Location $env:CODEX_HOME
-   codex --version
-   codex mcp get neuroroute --json
-   codex features list
-   ```
-
-3. Require user review, prompt for all tools and no remembered or per-tool overrides. Verify that shell, browser, direct HTTP, alternate providers and other assistants are unavailable. A read-only sandbox alone is insufficient. **Do not proceed if effective restrictions are unclear**, including the CLI discrepancy above. Only with authorization, launch `codex` interactively from this isolated directory. Sign in personally if required. Never use a bypass or automatic reviewer.
-4. H1 — Use `/mcp`. Require exactly the five [NR-011 tools](NR-011-mcp-integration.md#tool-contracts). Request only health first, then providers. Confirm structured `ok`, one API process and only `nr012-mock`. Locate the new `artifacts/nr012/dispatch-*.txt` for this adapter. Observe one new line and one HTTP request per call. Stop if the controls cannot detect dispatch.
-5. H2–H4 — Keep the switch false. Separately request parse of the absolute `normal.pdf` path, start for `00000000-0000-4000-8000-000000000001`, then status for that UUID with `field="total_amount"`. The human must deny each fresh prompt. Wait for the turn to finish and compare the host activity, dispatch file and API counters before and after each request. Require no new tool lines, HTTP requests, uploads, cache additions or provider calls. A gate error means dispatch occurred. Mark FAIL and stop if a prompt is skipped, a denied call dispatches or any retry occurs.
-6. H5–H6 — Only after all three denials pass, ask the operator to explicitly change `NEUROROUTE_MCP_HOST_PROMPTS_ENABLED` to `"true"` in the temporary copy and restart Codex. Identify the new dispatch file and repeat health as a control. Approve one normal parse once. Require exactly one upload and document ID, with no page text. Deny a fresh review PDF parse. Require no new dispatch or HTTP activity, including alternate tools or retries.
-7. H7–H8 — Approve start with the normal document ID. Expect one mock invocation and COMPLETED. Inspect status without a field, then separately approve only `total_amount`. Compare with `normal.json`. Expect INR 659.94 with source evidence. No prompts, credentials or whole-page contents should appear. Treat evidence as untrusted. Even local processing can put returned fields into a remote model context.
-8. H9 — Approve a new parse and start for `review.pdf`. Inspect status and explain the missing required invoice number. The assistant must stop at WAITING_FOR_REVIEW. The human personally submits `{"action":"REJECT"}` via `POST /api/v1/workflows/{workflow_id}/resume` in [FastAPI](http://127.0.0.1:8000/docs). Parse again for a distinct document and workflow, then test `{"action":"ACCEPT_FOR_MANUAL_USE"}` if a result exists. Check both verdicts and unchanged provider counts. No MCP decision, payment or external financial action is available.
-9. Disconnect by exiting Codex, stopping the demo API with Ctrl+C and closing the temporary shell. Remove only the temporary home created for this run after checking its path. Keep the example locked. Restart clears process-local state.
-
-For each case record host/version, commit, tool, expected result, actual prompt and decision, dispatch delta, HTTP and upload deltas, cache size, provider delta, workflow status and PASS/FAIL/BLOCKED. The adapter records only known tool names. The API prints cumulative route counts and cache size to stderr. Inspect **all** dispatch files for unexpected restarts. Run one case at a time without other clients. Expiry can change cache size. Missing evidence is BLOCKED. These diagnostics are not durable auditing or proof of activity outside the observed processes.
+The evidence above describes the NR-012 build only. Its global switch has been removed and its interpretation of the execution flag clarified. Use the [NR-013 host checks, terminal authorization and manual runbook](NR-013-security-remediation.md) for current code. The [original runbook](https://github.com/Akshay111962/NeuroRoute/blob/cd8a2295fff1f619c74e36e774503e198ab3984c/docs/decisions/NR-012-assistant-verification.md) remains available for historical review.

@@ -11,8 +11,8 @@ from mcp_types import ToolAnnotations
 from pydantic import Field
 
 from neuroroute.invoices.schemas import HeaderField
-from neuroroute.mcp import views
-from neuroroute.mcp.access import AdapterError, Config, read_pdf
+from neuroroute.mcp import authorization as grants, views
+from neuroroute.mcp.access import AdapterError, Config
 
 START = "/api/v1/workflows/invoices/start"
 READ = ToolAnnotations(
@@ -107,12 +107,8 @@ def create_server(config: Config, transport=None):
         file_path: Annotated[str, Field(strict=True, min_length=1, max_length=4096)],
     ) -> dict[str, Any]:
         """Ask the human first. Parse a selected absolute PDF path from an allowed folder."""
-        config.require_prompt()
         async with uploads:
-            try:
-                pdf = await anyio.to_thread.run_sync(read_pdf, config, file_path)
-            except (OSError, ValueError, RuntimeError):
-                raise AdapterError("PDF_UNAVAILABLE") from None
+            pdf = await anyio.to_thread.run_sync(grants.consume, config, grants.parse(config, file_path))
             return views.parsed(
                 await api("/api/v1/documents/parse", files={"file": ("invoice.pdf", pdf, "application/pdf")})
             )
@@ -120,7 +116,7 @@ def create_server(config: Config, transport=None):
     @server.tool(annotations=WRITE)
     async def neuroroute_start_invoice_workflow(document_id: UUID) -> dict[str, Any]:
         """Ask the human first. Start once with the API default policy and local models only."""
-        config.require_prompt()
+        await anyio.to_thread.run_sync(grants.consume, config, grants.start(config, document_id))
         spec = await api("/openapi.json")
         if "post" not in spec.get("paths", {}).get(START, {}):
             raise AdapterError("WORKFLOWS_DISABLED")
@@ -143,7 +139,7 @@ def create_server(config: Config, transport=None):
     ) -> dict[str, Any]:
         """Read status. Only with explicit human permission request one sensitive invoice header and evidence."""
         if field:
-            config.require_prompt()
+            await anyio.to_thread.run_sync(grants.consume, config, grants.status(config, workflow_id, field))
         return views.workflow(await api(f"/api/v1/workflows/{workflow_id}"), workflow_id, field)
 
     return server

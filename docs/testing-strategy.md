@@ -1,5 +1,9 @@
 # Testing strategy
 
+## NR-013
+
+Run the three MCP test modules before the full suite. Use temporary grant stores, independent consumers and loopback HTTP counters. Server rejection after dispatch cannot prove host denial. The focused MCP and full backend runs both exited 0. Collection confirmed 37 focused and 254 total cases (247 baseline plus seven). The runner did not retain the final pytest summary lines. The failure cache was empty, all optional test imports were present and `pip check` passed. [Security matrix and manual procedure](decisions/NR-013-security-remediation.md)
+
 ## NR-012
 
 **PASS** · 30 focused tests passed in 21.07 s and 247 backend tests passed in 55.79 s (245 baseline plus two). `pip check` found no broken requirements. Run `python -m pytest -q -s backend/tests/test_mcp_demo.py backend/tests/test_mcp.py` first. Compare SDK dispatch counts with API and mock calls. A dispatched call blocked by the adapter cannot prove host denial. Keep human observations separate. [Evidence and demo runbook](decisions/NR-012-assistant-verification.md)

@@ -13,11 +13,10 @@ class AdapterError(Exception):
 
 
 class Config(BaseSettings):
-    # Sensitive permissions must come from the launching host, never the project .env.
+    # Host settings never confer authorization.
     model_config = SettingsConfigDict(env_prefix="NEUROROUTE_MCP_", hide_input_in_errors=True)
     api_url: str = "http://127.0.0.1:8000"
     allowed_dirs: str = ""
-    host_prompts_enabled: bool = False
     request_timeout_seconds: float = Field(180, gt=0, le=600)
     pdf_max_bytes: int = Field(10485760, ge=1, le=52428800, validation_alias="NEUROROUTE_PDF_MAX_BYTES")
 
@@ -28,10 +27,6 @@ class Config(BaseSettings):
         if not match or int(match[1]) > 65535:
             raise ValueError("Use numeric loopback and a valid port")
         return value.rstrip("/")
-
-    def require_prompt(self):
-        if not self.host_prompts_enabled:
-            raise AdapterError("HOST_APPROVAL_SETUP_REQUIRED")
 
 
 def local(path):
@@ -71,7 +66,12 @@ def open_local(path, stack):
     return stack.enter_context(os.fdopen(fd, "rb"))
 
 
-def read_pdf(config, file_path):
+def identity(info):
+    return dict(device=info.st_dev, inode=info.st_ino, size=info.st_size,
+                mtime_ns=info.st_mtime_ns, ctime_ns=info.st_ctime_ns)
+
+
+def read_pdf(config, file_path, *, check_identity=None):
     roots = [Path(s) for s in config.allowed_dirs.split(os.pathsep) if s.strip()]
     if not roots:
         raise AdapterError("PDF_ALLOWLIST_REQUIRED")
@@ -102,7 +102,10 @@ def read_pdf(config, file_path):
             raise AdapterError("PDF_PATH_DENIED")
         if not 0 < current.st_size <= config.pdf_max_bytes:
             raise AdapterError("PDF_SIZE_LIMIT")
+        if check_identity is not None and not check_identity(identity(current)):
+            raise AdapterError("GRANT_MISMATCH")
         data = stream.read(config.pdf_max_bytes + 1)
-        if len(data) != current.st_size:
+        after = os.fstat(stream.fileno())
+        if len(data) != current.st_size or identity(after) != identity(current) or after.st_nlink != 1:
             raise AdapterError("PDF_CHANGED")
-        return data
+        return data, identity(current)

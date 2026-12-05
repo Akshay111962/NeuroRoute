@@ -36,36 +36,7 @@ Inference requires a trusted local Ollama instance, a compatible installed model
 
 ## Connect a host
 
-[Codex MCP settings](https://developers.openai.com/codex/mcp/) support a local command. In your user configuration (`~/.codex/config.toml`), add or edit **only** the NeuroRoute entry. Replace the absolute paths with your own. Use a private, dedicated directory containing only approved PDFs.
-
-```toml
-[mcp_servers.neuroroute]
-command = 'D:\NeuroRoute\.venv\Scripts\python.exe'
-args = ["-m", "neuroroute.mcp_server"]
-cwd = 'D:\NeuroRoute'
-enabled = true
-startup_timeout_sec = 15
-tool_timeout_sec = 240
-default_tools_approval_mode = "prompt"
-
-[mcp_servers.neuroroute.env]
-NEUROROUTE_MCP_API_URL = "http://127.0.0.1:8000"
-NEUROROUTE_MCP_ALLOWED_DIRS = 'D:\NeuroRoute\private-invoices'
-NEUROROUTE_MCP_REQUEST_TIMEOUT_SECONDS = "180"
-NEUROROUTE_MCP_HOST_PROMPTS_ENABLED = "false"
-```
-
-Alternatively, register the command with the CLI, then add the approval and environment settings above to the entry it created.
-
-```powershell
-codex mcp add neuroroute -- D:\NeuroRoute\.venv\Scripts\python.exe -m neuroroute.mcp_server
-codex mcp list
-codex mcp --help
-```
-
-In a supported ChatGPT desktop client, open **Settings → MCP servers → Add server**, choose **STDIO**, and enter the command, arguments, working directory and environment above. Save and restart. Check `/mcp` in Codex and request `neuroroute_health`. Avoid duplicate registrations if clients share settings. ChatGPT web cannot directly launch this local process. [Remote MCP connections](https://developers.openai.com/api/docs/guides/tools-connectors-mcp) use a different setup.
-
-**Verify approval before enabling sensitive calls.** Require a fresh human prompt for every call, including read-only status with a field. Remove any automatic or remembered approvals. With the gate still off, use dummy arguments and verify that the host asks before dispatching parse, start and status. Deny each request. Only then set `NEUROROUTE_MCP_HOST_PROMPTS_ENABLED="true"` in the host environment and restart the adapter. Leave it off if the host cannot enforce this. The switch records the operator's assertion. The adapter cannot verify a click. Tool annotations are advisory under the [MCP specification](https://modelcontextprotocol.io/specification/).
+**Historical decision.** NR-013 replaced the host-prompt switch with individual, expiring grants. Use the [current security review and isolated setup](NR-013-security-remediation.md) before any connection. Runtime enforcement remains unverified. [Codex MCP settings](https://developers.openai.com/codex/mcp/) describe local STDIO hosts. ChatGPT web cannot launch the local process directly.
 
 ## Tool contracts
 

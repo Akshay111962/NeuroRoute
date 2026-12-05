@@ -1,5 +1,9 @@
 # Prompt log
 
+## NR-013
+
+[Full request](prompts/NR-013.md). Replaced the global permission switch with short-lived single-use grants. Restricted the isolated example and tested the server offline without connecting an assistant or modifying active settings. [Security matrix and manual procedure](decisions/NR-013-security-remediation.md)
+
 ## NR-012
 
 [Full request](prompts/NR-012.md). The operator chose offline preparation and testing only. Verified the synthetic workflow, added dispatch counters and checked an isolated example with the installed CLI. Real assistant approval and denial are BLOCKED. [Evidence and demo runbook](decisions/NR-012-assistant-verification.md)

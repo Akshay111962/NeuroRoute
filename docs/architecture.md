@@ -1,5 +1,9 @@
 # NeuroRoute architecture
 
+## NR-013
+
+The five MCP tools retain their inputs. A separate interactive CLI writes expiring, operation-specific grants to private local SQLite storage. The adapter atomically consumes one before a PDF upload, workflow preflight or financial disclosure. Financial decisions remain in FastAPI. [Security matrix and manual procedure](decisions/NR-013-security-remediation.md)
+
 ## NR-012
 
 The opt-in demo wraps the existing MCP server and FastAPI app. It counts tool dispatches separately from HTTP requests and uses the NR-008 scripted provider exclusively. Both ordinary entry points and the five tool contracts are unchanged. [Evidence and demo runbook](decisions/NR-012-assistant-verification.md)

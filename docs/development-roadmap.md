@@ -1,5 +1,9 @@
 # Development roadmap
 
+## NR-013
+
+Server authorization verified offline. Before any assistant connection, verify the runtime tool inventory and obtain permission for real prompt and denial checks. Host security remains BLOCKED. [Security matrix and manual procedure](decisions/NR-013-security-remediation.md)
+
 ## NR-012
 
 PASS for the offline synthetic workflow. BLOCKED for real host approval and denial. Before an interactive trial, establish that the host cannot use alternate execution paths and obtain explicit operator authorization. NR-009 live evaluation is still blocked. [Evidence and demo runbook](decisions/NR-012-assistant-verification.md)
