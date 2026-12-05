@@ -2,6 +2,8 @@
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
+**NR-016 · Public remote MCP design only.** The proposal covers authenticated access, secure browser uploads and durable invoice workflows. No remote endpoint is available. [Architecture and roadmap](docs/decisions/NR-016-public-mcp-architecture.md) · [Security](docs/decisions/NR-016-security-design.md) · [Technology and costs](docs/decisions/NR-016-technology-research.md)
+
 **NR-015 · Codex integration suspended.** Stable 0.174.0 and the installed alpha produced identical offline tool inventories. Neither established the full permissions of nested or delegated tools. Keep NeuroRoute disconnected. [Stable compatibility assessment](docs/decisions/NR-015-stable-host-assessment.md)
 
 **NR-014 · Host security blocked.** An isolated Codex diagnostic declared execution and delegation tools despite disabled flags. The complete runtime inventory and human approval behavior remain unverified. Keep NeuroRoute disconnected. [Mock-only checks, evidence and stop conditions](docs/decisions/NR-014-host-verification.md)
@@ -380,6 +382,7 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Server PASS, host BLOCKED | NR-013 MCP security | Expiring grants, atomic replay protection and file integrity checks. Effective CLI flags inspected, runtime tool inventory unverified |
 | Host BLOCKED | NR-014 isolated Codex verification | Five mock schemas verified. Execution and delegation declarations require investigation before human approval testing |
 | Integration BLOCKED | NR-015 stable Codex assessment | Side-by-side diagnostics completed. Nested permissions and human denial remain unverified |
+| Design pending approval | NR-016 public remote MCP | API security, multi-user storage and remote client support proposed for NR-017 through NR-022 |
 | Planned | Integrations and interface | Persistence, background processing and dashboard |
 
 The latest backend suite passed 255 tests, including 38 focused MCP and probe tests. Live inference and savings remain unmeasured. [Verification record](docs/implementation-status.md)

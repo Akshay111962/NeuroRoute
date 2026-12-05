@@ -1,5 +1,11 @@
 # NeuroRoute architecture
 
+## NR-016 · Proposed public service
+
+The [remote architecture](decisions/NR-016-public-mcp-architecture.md) proposes authenticated Streamable HTTP, a separate browser upload and review flow, shared service authorization and durable work. The [security design](decisions/NR-016-security-design.md) defines ownership and one-use approvals. The [technology review](decisions/NR-016-technology-research.md) compares identity, storage and hosting choices.
+
+This is a design pending approval. The implemented service below remains local. [NR-014](decisions/NR-014-host-verification.md) and [NR-015](decisions/NR-015-stable-host-assessment.md) left Codex integration suspended.
+
 ## NR-013
 
 The five MCP tools retain their inputs. A separate interactive CLI writes expiring, operation-specific grants to private local SQLite storage. The adapter atomically consumes one before a PDF upload, workflow preflight or financial disclosure. Financial decisions remain in FastAPI. [Security matrix and manual procedure](decisions/NR-013-security-remediation.md)

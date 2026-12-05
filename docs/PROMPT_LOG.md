@@ -1,5 +1,9 @@
 # Prompt log
 
+## NR-016
+
+[Full request](prompts/NR-016.md). Reviewed local contracts and primary sources. Proposed a four-tool remote adapter, a human upload and review page, an external issuer and owner-scoped persistence. [Decision and implementation gates](decisions/NR-016-public-mcp-architecture.md). Await architecture approval before NR-017.
+
 ## NR-015
 
 [Full request](prompts/NR-015.md). The operator authorized a temporary official stable binary and offline mock test after initially selecting source review only. Verified the archive digest, compared both builds and removed the temporary binary. No assistant connection or human approval test occurred. [Decision and evidence](decisions/NR-015-stable-host-assessment.md)

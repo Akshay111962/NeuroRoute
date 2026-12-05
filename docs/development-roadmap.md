@@ -1,5 +1,20 @@
 # Development roadmap
 
+## NR-016 · Proposed remote MCP sequence
+
+Design only. Approval is required before NR-017. Each phase depends on the preceding [acceptance gate](decisions/NR-016-public-mcp-architecture.md#implementation-gates). No implementation phase has started.
+
+| Phase | Planned deliverable |
+| --- | --- |
+| NR-017 | API authentication and centralized authorization |
+| NR-018 | Persistent storage, user ownership and secure invoice upload |
+| NR-019 | Remote MCP Streamable HTTP and OAuth integration |
+| NR-020 | Public deployment and operational security |
+| NR-021 | Separate ChatGPT and Claude connection verification |
+| NR-022 | End-to-end invoice demonstration and cost/quality evaluation |
+
+The [NR-015 decision](decisions/NR-015-stable-host-assessment.md) to suspend Codex integration remains in force. NR-009 live evaluation remains blocked.
+
 ## NR-013
 
 Server authorization verified offline. Before any assistant connection, verify the runtime tool inventory and obtain permission for real prompt and denial checks. Host security remains BLOCKED. [Security matrix and manual procedure](decisions/NR-013-security-remediation.md)
@@ -32,6 +47,6 @@ NR-006 explicit execution and NR-007 bounded routing passed mocked integration t
 | NR-006 and NR-007 | Verified with mocks | Explicit provider execution, bounded routing and escalation |
 | NR-008 benchmark | Verified in simulation | Fixed and routed trials against frozen synthetic answers |
 | Live evaluation | Planned | Reproduce paired comparisons with local models and independently annotated documents |
-| Persistence and integrations | Planned | Consider PostgreSQL, Redis, additional agent workflows and a React/TypeScript interface as workloads require them |
+| Persistence and integrations | Planned | PostgreSQL and private objects are proposed for NR-018. Redis and a full dashboard remain outside this sequence |
 
 Verify the local model against synthetic reference cases before measuring accuracy, latency, or cost. Later milestones need their own acceptance criteria.

@@ -1,5 +1,9 @@
 # Implementation status
 
+## NR-016
+
+**Design complete, approval pending.** [Architecture and gates](decisions/NR-016-public-mcp-architecture.md) · [Research and costs](decisions/NR-016-technology-research.md) · [Threat model](decisions/NR-016-security-design.md). Remote authentication, storage, uploads, deployment and client trials are planned. No code, packages or active settings changed. No runtime tests or client connections were performed for this design.
+
 ## NR-015
 
 **B · HOST INTEGRATION BLOCKED.** Stable Codex 0.174.0 and the installed alpha produced the same offline inventory and zero mock dispatches. Nested and delegated permissions remain unverified. Suspend Codex integration. The existing probe test passed in 4.65 s. No runtime or test infrastructure changed. [Assessment and evidence](decisions/NR-015-stable-host-assessment.md)
