@@ -1,5 +1,7 @@
 # NeuroRoute architecture
 
+**NR-018 · partially complete.** JWT identifier and bearer error checks passed offline. Persistence, ownership and uploads remain pending. [Verification](decisions/NR-018-verification.md)
+
 ## NR-017
 
 Local mode is unchanged. Remote mode registers only two health handlers and initializes a bounded issuer key cache. API dependencies use shared token verification and scope checks. [Authentication design](decisions/NR-017-api-authentication.md)

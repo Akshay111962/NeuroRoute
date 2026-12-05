@@ -56,7 +56,8 @@ class TokenVerifier:
                 or claims.get("sub_profile", "user") != "user"
                 or any(k in claims for k in ("gty", "act", "cnf"))
                 or not isinstance(client, str) or not re.fullmatch(r"[!-~]+", client)
-                or not claims["jti"]
+                or not isinstance(claims["jti"], str)
+                or not re.fullmatch(r"[!-~]{1,256}", claims["jti"])
                 or not re.fullmatch(rf"{SCOPE_TOKEN}(?: {SCOPE_TOKEN})*", scope)
             ):
                 raise InvalidToken

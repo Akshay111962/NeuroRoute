@@ -1,5 +1,7 @@
 # NeuroRoute
 
+**NR-018 · partially complete.** JWT identifier and bearer error checks passed offline. Persistence, ownership and uploads remain pending. [Verification](docs/decisions/NR-018-verification.md)
+
 **NR-017 · API authentication verified offline.** Local mode remains the default. Remote mode exposes only public and scope-protected health checks. [Configuration and limitations](docs/decisions/NR-017-api-authentication.md)
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
@@ -391,6 +393,6 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Verified offline | NR-017 API security | Restricted remote health routes. Live Auth0 untested |
 | Planned | Integrations and interface | Persistence, background processing and dashboard |
 
-The latest backend suite passed 318 tests, including 63 authentication tests and 38 MCP and probe tests. Live inference and savings remain unmeasured. [Verification record](docs/decisions/NR-017-verification.md)
+The latest backend suite passed 333 tests, including 78 authentication tests. Live inference and savings remain unmeasured. [Verification record](docs/decisions/NR-018-verification.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

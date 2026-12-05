@@ -12,6 +12,10 @@ class AccessDenied(Exception):
     pass
 
 
+class InsufficientScope(AccessDenied):
+    pass
+
+
 class KeysUnavailable(Exception):
     pass
 
@@ -47,6 +51,8 @@ class AuthorizationPolicy:
             or not 0 < principal.expires_at - principal.issued_at <= config.auth_max_token_lifetime_seconds
         ):
             raise InvalidToken
-        if principal.client_id not in self.clients or not principal.scopes.issuperset(scopes):
+        if principal.client_id not in self.clients:
             raise AccessDenied
+        if not principal.scopes.issuperset(scopes):
+            raise InsufficientScope
         return principal

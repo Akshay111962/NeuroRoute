@@ -1,5 +1,7 @@
 # Development roadmap
 
+**NR-018 · partially complete.** JWT identifier and bearer error checks passed offline. Persistence, ownership and uploads remain pending. [Verification](decisions/NR-018-verification.md)
+
 ## NR-016 · Proposed remote MCP sequence
 
 [NR-017](decisions/NR-017-verification.md) implemented health-only authentication offline. NR-018 through NR-022 remain planned. Each phase depends on the preceding [acceptance gate](decisions/NR-016-public-mcp-architecture.md#implementation-gates).

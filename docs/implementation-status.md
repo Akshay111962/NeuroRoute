@@ -1,5 +1,7 @@
 # Implementation status
 
+**NR-018 · partially complete.** JWT identifier and bearer error checks passed offline. Persistence, ownership and uploads remain pending. [Verification](decisions/NR-018-verification.md)
+
 ## NR-017
 
 Remote health authentication implemented offline. Live Auth0, tenant isolation, remote MCP and deployment remain unverified or unimplemented. [Verification](decisions/NR-017-verification.md) [Authentication design](decisions/NR-017-api-authentication.md)

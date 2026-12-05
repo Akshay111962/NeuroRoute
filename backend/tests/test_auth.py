@@ -93,6 +93,29 @@ async def check(client, value):
     return await client.get(PATH, headers={"Authorization": "Bearer " + value})
 
 
+@pytest.mark.anyio
+@pytest.mark.parametrize("claims,status,challenge", [
+    *[({"jti": value}, 401, 'Bearer error="invalid_token"')
+      for value in (None, True, 123, [], {}, "", " ", "a b", "a\n", "\x00", "\x7f", "é", "a" * 257)],
+    ({"scope": "other:read"}, 403, 'Bearer error="insufficient_scope"'),
+    ({"client_id": "unknown"}, 403, None),
+])
+async def test_denied_before_endpoint(remote, token, claims, status, challenge, monkeypatch):
+    client, _, app = remote
+    route = next(r for r in app.routes if r.path == PATH)
+    called = []
+
+    async def sentinel(**kwargs):
+        called.append(True)
+
+    monkeypatch.setattr(route.dependant, "call", sentinel)
+    result = await check(client, token(**claims))
+    assert result.status_code == status
+    assert result.headers.get("www-authenticate") == challenge
+    assert result.headers["cache-control"] == "no-store"
+    assert MARKER not in result.text and not called
+
+
 def test_modes_and_env(monkeypatch):
     assert Settings(_env_file=None).auth_mode == "local"
     for key, value in SETTINGS.items():
