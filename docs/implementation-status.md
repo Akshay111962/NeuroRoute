@@ -1,5 +1,9 @@
 # Implementation status
 
+## NR-014
+
+**HOST SECURITY BLOCKED.** The diagnostic input declared execution and agent tools despite the isolated flags. No interactive session was started. Captured pytest summaries were `1 passed in 4.93s` for the probe, `38 passed in 19.50s` for the focused suite and `255 passed in 42.80s` for the full backend suite. The full suite includes the 254-case baseline and one new probe case. [Host inventory and security matrix](decisions/NR-014-host-verification.md)
+
 ## NR-013
 
 Server authorization PASS. Host security BLOCKED. The isolated CLI reports shell tools disabled. Runtime exposure, approval and denial remain unverified. The focused MCP and full backend runs both exited 0. Collection confirmed 37 focused and 254 total cases (247 baseline plus seven). The runner did not retain the final pytest summary lines. The failure cache was empty, all optional test imports were present and `pip check` passed. [Security matrix and manual procedure](decisions/NR-013-security-remediation.md)

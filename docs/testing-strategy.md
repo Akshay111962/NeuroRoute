@@ -1,5 +1,9 @@
 # Testing strategy
 
+## NR-014
+
+Use `python tools/security/check_host.py` for mock-only offline diagnostics. Exit 2 means BLOCKED. Compare structured declarations with effective flags. Test the dispatch ledger independently with `python -m pytest -q backend/tests/test_host_probe.py`. SDK calls cannot establish host denial. [Host inventory and security matrix](decisions/NR-014-host-verification.md)
+
 ## NR-013
 
 Run the three MCP test modules before the full suite. Use temporary grant stores, independent consumers and loopback HTTP counters. Server rejection after dispatch cannot prove host denial. The focused MCP and full backend runs both exited 0. Collection confirmed 37 focused and 254 total cases (247 baseline plus seven). The runner did not retain the final pytest summary lines. The failure cache was empty, all optional test imports were present and `pip check` passed. [Security matrix and manual procedure](decisions/NR-013-security-remediation.md)

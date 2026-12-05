@@ -1,5 +1,9 @@
 # Prompt log
 
+## NR-014
+
+[Full request](prompts/NR-014.md). Inspected the installed CLI using a disposable mock-only configuration. Stopped before human approval testing because the runtime inventory was incomplete. Production code and active settings are unchanged. [Host inventory and security matrix](decisions/NR-014-host-verification.md)
+
 ## NR-013
 
 [Full request](prompts/NR-013.md). Replaced the global permission switch with short-lived single-use grants. Restricted the isolated example and tested the server offline without connecting an assistant or modifying active settings. [Security matrix and manual procedure](decisions/NR-013-security-remediation.md)

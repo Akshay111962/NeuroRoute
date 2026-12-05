@@ -2,6 +2,8 @@
 
 NeuroRoute is an AI task execution platform under development. Its goal is to reduce the cost of successful tasks while preserving quality, reliability, and latency. Its first application is invoice extraction with field-level source evidence.
 
+**NR-014 · Host security blocked.** An isolated Codex diagnostic declared execution and delegation tools despite disabled flags. The complete runtime inventory and human approval behavior remain unverified. Keep NeuroRoute disconnected. [Mock-only checks, evidence and stop conditions](docs/decisions/NR-014-host-verification.md)
+
 **NR-013 · MCP security.** PDF uploads, workflow starts and individual field disclosures require separate, single-use terminal grants. The isolated Codex example requests human approval for all five tools. **Host security remains blocked** until runtime restrictions and real denial behavior are verified. [Security matrix, CLI and current runbook](docs/decisions/NR-013-security-remediation.md)
 
 **NR-012 · Offline approval testing.** A synthetic demo measures tool dispatches, API requests and mock provider calls. No human approval or denial was observed. [Historical evidence](docs/decisions/NR-012-assistant-verification.md)
@@ -228,7 +230,7 @@ Use one trusted local process. Workflows and results disappear on restart. The d
 
 ### Connect a local MCP host
 
-Use the [offline verification procedure](docs/decisions/NR-013-security-remediation.md) first. Do not connect a host until its runtime inventory rules out alternate execution and the operator authorizes the session.
+Use the [NR-014 offline mock probe](docs/decisions/NR-014-host-verification.md) first. Do not connect a host until its runtime inventory rules out alternate execution and the operator authorizes the session.
 
 Install the optional adapter and workflow in the project environment. In PowerShell, run
 
@@ -374,8 +376,9 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Verified locally | NR-011 MCP | Five tools, Inspector discovery and live API health. Assistant connection unverified |
 | Offline PASS, interactive BLOCKED | NR-012 host verification | Synthetic parsing, local mock workflow, field disclosure and separate review outcomes tested. Human consent unverified |
 | Server PASS, host BLOCKED | NR-013 MCP security | Expiring grants, atomic replay protection and file integrity checks. Effective CLI flags inspected, runtime tool inventory unverified |
+| Host BLOCKED | NR-014 isolated Codex verification | Five mock schemas verified. Execution and delegation declarations require investigation before human approval testing |
 | Planned | Integrations and interface | Persistence, background processing and dashboard |
 
-The latest backend suite completed successfully with 254 cases collected, including 37 MCP cases. Live inference and savings remain unmeasured. [Verification record](docs/implementation-status.md)
+The latest backend suite passed 255 tests, including 38 focused MCP and probe tests. Live inference and savings remain unmeasured. [Verification record](docs/implementation-status.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)
