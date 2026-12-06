@@ -4,7 +4,7 @@
 
 ## NR-019 · Hackathon demo
 
-The standalone STDIO and Streamable HTTP server exposes two tools for three synthetic invoices. The internal PDF endpoint, validation, cost routing and review flow reuse the existing application. [Demo evidence and limits](decisions/NR-019-hackathon-mcp-mvp.md)
+The standalone STDIO and Streamable HTTP server exposes two tools for three synthetic invoices. The internal PDF endpoint, validation, cost routing and review flow reuse the existing application. GitHub Actions passed the 366-test suite and reproduced all three demo outcomes. [Demo evidence and limits](decisions/NR-019-hackathon-mcp-mvp.md)
 
 ## NR-017
 
