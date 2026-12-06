@@ -11,7 +11,7 @@ from neuroroute.api.errors import register_exception_handlers
 from neuroroute.core.config import Settings
 from neuroroute.documents.errors import DocumentRejected
 from neuroroute.documents.store import DocumentStore
-from neuroroute.providers.base import ProviderError
+from neuroroute.providers.base import ProviderAdapter, ProviderError
 from neuroroute.providers.groq import GroqCloud
 from neuroroute.providers.registry import ExecutionService
 from neuroroute.routing.contracts import Catalog
@@ -64,7 +64,9 @@ async def remote_lifespan(app: FastAPI) -> AsyncIterator[None]:
             logger.info("Application stopped", extra={"event": "application_stopped"})
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, *, provider_adapters: dict[str, ProviderAdapter] | None = None,
+) -> FastAPI:
     settings = settings or Settings()
     if settings.auth_mode != "local":
         app = FastAPI(
@@ -98,9 +100,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.pdf_slots = CapacityLimiter(2)
     app.state.documents = DocumentStore(app.state.settings.document_ttl_seconds)
-    app.state.engine = ExecutionService(app.state.settings, {
-        "ollama": LocalOllama(app.state.settings), "groq": GroqCloud(app.state.settings),
-    })
+    if provider_adapters is None:
+        provider_adapters = {
+            "ollama": LocalOllama(app.state.settings), "groq": GroqCloud(app.state.settings),
+        }
+    app.state.engine = ExecutionService(app.state.settings, provider_adapters)
     app.state.provider = app.state.engine
     path = app.state.settings.routing_catalog
     app.state.catalog = Catalog.model_validate_json(path.read_bytes()) if path else Catalog()

@@ -11,7 +11,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from neuroroute.core.config import Settings
 from neuroroute.hackathon.demo import FIXTURES, run_fixture
-from neuroroute.hackathon.server import PATH, PORT, create_http_app
+from neuroroute.hackathon.server import LIST_TOOL, PATH, PORT, RUN_TOOL, create_http_app
 
 
 async def demo(scenario):
@@ -28,9 +28,12 @@ async def demo(scenario):
     ):
         init = await session.initialize()
         tools = await session.list_tools()
+        scenarios = await session.call_tool(LIST_TOOL, {})
+        if scenarios.is_error or scenarios.structured_content is None:
+            raise RuntimeError("MCP scenario discovery failed")
         reports = []
         for name in FIXTURES if scenario == "all" else [scenario]:
-            reply = await session.call_tool("run_invoice_demo", {"scenario": name})
+            reply = await session.call_tool(RUN_TOOL, {"scenario": name})
             if reply.is_error or reply.structured_content is None:
                 raise RuntimeError(f"MCP fixture failed: {name}")
             reports.append(reply.structured_content)
@@ -38,6 +41,7 @@ async def demo(scenario):
         "transport": "streamable-http",
         "server": init.server_info.name,
         "tools": [tool.name for tool in tools.tools],
+        "scenarios": scenarios.structured_content["scenarios"],
         "reports": reports,
     }
 

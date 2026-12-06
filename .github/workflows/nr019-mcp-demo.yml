@@ -4,8 +4,9 @@ on:
   push:
     branches: [feature/NR-019-hackathon-mcp-mvp]
     paths:
-      - '.github/workflows/nr019-hackathon.yml'
+      - '.github/workflows/nr019-mcp-demo.yml'
       - 'backend/**'
+      - 'tools/nr019_demo_mcp.py'
       - 'integration/**'
       - 'supabase/migrations/**'
       - 'pyproject.toml'
@@ -34,6 +35,9 @@ jobs:
       - name: Install pinned project dependencies
         run: python -m pip install -e '.[persistence,test,mcp,benchmark,local-eval]'
 
+      - name: Run focused NR-019 MCP tests
+        run: python -m pytest -q backend/tests/test_nr019_demo.py
+
       - name: Run the complete backend and PostgreSQL regression suite
         shell: bash
         run: |
@@ -53,5 +57,5 @@ jobs:
               demo = json.load(stream)
           for report in demo["reports"]:
               print(report["scenario"], report["attempt_count"], report["workflow_status"],
-                    "simulated USD", report["total_cost"], "elapsed ms", report["latency_ms"])
+                    "simulated USD", report["total_cost"], "elapsed ms", report["demonstration_latency_ms"])
           PY

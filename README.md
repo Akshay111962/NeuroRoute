@@ -37,17 +37,31 @@ This command uses the official Python SDK on both sides of an in-process HTTP co
 
 | Scenario | Demonstrated outcome |
 | --- | --- |
-| `low_cost_success` | The smaller model passes validation on the first attempt |
-| `escalation` | The smaller model misses evidence and the stronger model passes the second validation |
-| `human_review` | Both attempts leave evidence unresolved and the workflow pauses for review |
+| `low_cost_success` | Fixture 17 verifies on the first attempt |
+| `escalation_success` | In fixture 15 the smaller model omits the invoice number and the stronger model verifies it |
+| `human_review` | In fixture 14 neither model recovers the invoice number and the workflow pauses |
 
-`python -m neuroroute.hackathon serve` binds the isolated app to `http://127.0.0.1:8765/mcp`. Its sole tool is `run_invoice_demo` with one required `scenario` from the table. The report carries the extracted fields and source evidence, per-attempt models and routing reasons, validation checks, token estimates, cumulative simulated cost, measured elapsed time, and review status. The demo reports a review pause and discards the ephemeral workflow when the report returns.
+Start the standalone synthetic server with either transport.
 
-For bearer authentication, `serve --protected` reads the NR-017 environment settings with `NEUROROUTE_AUTH_MODE=remote`. Give the demo a dedicated, canonical HTTPS audience ending in `/mcp` and a token carrying `demo:run`. The SDK serves the resource metadata at `/.well-known/oauth-protected-resource/mcp` for that canonical host. This entry point still binds loopback. The repository includes no public deployment.
+```sh
+python tools/nr019_demo_mcp.py --transport stdio
+python tools/nr019_demo_mcp.py --transport streamable-http --host 127.0.0.1 --port 8001
+```
+
+The HTTP endpoint is `http://127.0.0.1:8001/mcp`. Non-loopback hosting requires an explicit hostname allowlist via `--allow-host`. This synthetic service runs independently of the production API. It passes generated PDF bytes to the existing parser through an internal ASGI client. Its in-memory app uses only the existing scripted provider.
+
+| Tool | Input | Output |
+| --- | --- | --- |
+| `neuroroute_demo_list_scenarios` | Empty object | The three synthetic fixtures |
+| `neuroroute_demo_run_scenario` | One required `scenario` enum value | Invoice fields and evidence, validation checks, model sequence, routing reasons, simulated tokens and costs, demonstration latency and review status |
+
+The demo reports a review pause and discards the ephemeral workflow when the report returns. Private remote operations and persistent approvals remain proposed.
+
+The separate `python -m neuroroute.hackathon serve --protected` command supports NR-017 bearer checks with `NEUROROUTE_AUTH_MODE=remote`, a canonical HTTPS audience ending in `/mcp` and scope `demo:run`. It binds loopback and serves SDK resource metadata for the configured host. Its tests use a simulated issuer.
 
 For an explicitly authorized Ollama model already installed on this machine, run `python -m neuroroute.hackathon live-local low_cost_success --model MODEL_NAME`. This separate CLI command uses the loopback adapter and reports actual token usage when supplied. Compute cost remains unknown. Local model errors produce no scripted result. The MCP tool always uses scripted responses and accepts no model, prompt, URL, path or private document input.
 
-`python -m neuroroute.hackathon benchmark` runs the NR-008 comparison on these three text PDFs. Its costs and token counts are simulated. In the observed demo comparison, the cascade repaired one of two escalations and averaged 0.002479 simulated USD per task versus 0.002043 for the fixed stronger model. This fixture set provides no estimate of real-world savings. [Execution evidence and limits](docs/decisions/NR-019-hackathon-mcp.md)
+`python -m neuroroute.hackathon benchmark` runs the NR-008 comparison on these three text PDFs. It prices approximate mock token counts with synthetic tariffs and sums all attempts. The cascade averaged 0.002297 simulated USD per task versus 0.001922 for the fixed stronger model. Both matched two of three invoices. [Execution evidence and limits](docs/decisions/NR-019-hackathon-mcp-mvp.md)
 
 ## The problem
 

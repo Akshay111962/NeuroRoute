@@ -1,6 +1,8 @@
-"""Only the demo MCP app is mounted. No API or persistence services are imported at runtime."""
+"""Standalone MCP transport for predefined synthetic invoices."""
 
+import re
 from contextlib import asynccontextmanager
+from ipaddress import ip_address
 from typing import Any
 
 import anyio
@@ -12,7 +14,12 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
 
 from neuroroute.core.config import Settings, trusted_origin
-from neuroroute.hackathon.demo import Scenario, run_fixture
+from neuroroute.hackathon.demo import (
+    FIXTURES,
+    SCENARIO_DESCRIPTIONS,
+    Scenario,
+    run_fixture,
+)
 from neuroroute.mcp.access import AdapterError
 from neuroroute.mcp.server import READ, StrictServer
 from neuroroute.security.jwks import KeyCache
@@ -21,7 +28,10 @@ from neuroroute.security.tokens import TokenVerifier
 
 SCOPE = "demo:run"
 PATH = "/mcp"
-PORT = 8765
+PORT = 8001
+LIST_TOOL = "neuroroute_demo_list_scenarios"
+RUN_TOOL = "neuroroute_demo_run_scenario"
+DNS_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 
 
 class DemoTokenVerifier:
@@ -65,11 +75,77 @@ class BearerHeaders:
         await self.app(scope, receive, prevent_caching)
 
 
-def create_http_app(*, port: int = PORT, settings: Settings | None = None, jwks_transport=None):
+def transport_security(bind_host: str, port: int, allowed_hostnames: tuple[str, ...]):
+    try:
+        address = ip_address(bind_host)
+    except ValueError:
+        address = None
+    loopback = bind_host == "localhost" or (address is not None and address.is_loopback)
+    if not loopback and not allowed_hostnames:
+        raise ValueError("Non-loopback binding requires at least one --allow-host hostname")
+    for name in allowed_hostnames:
+        if not re.fullmatch(rf"{DNS_LABEL}(?:\.{DNS_LABEL})*", name):
+            raise ValueError(
+                "Use exact lowercase hostnames in --allow-host, without ports or wildcards"
+            )
+    hosts = list(allowed_hostnames)
+    if loopback:
+        hosts.append(f"[{bind_host}]" if ":" in bind_host else bind_host)
+    return TransportSecuritySettings(
+        allowed_hosts=[value for host in hosts for value in (host, f"{host}:{port}")],
+        allowed_origins=[
+            origin for host in hosts for origin in (f"http://{host}:{port}", f"https://{host}")
+        ],
+    )
+
+
+def create_demo_server(*, auth=None, bearer=None):
+    server = StrictServer(
+        "NeuroRoute Hackathon", auth=auth, token_verifier=bearer, log_level="ERROR"
+    )
+    slots = anyio.CapacityLimiter(2)
+
+    @server.tool(name=LIST_TOOL, annotations=READ, structured_output=True)
+    async def list_scenarios() -> dict[str, Any]:
+        """List the synthetic invoices available for deterministic simulation."""
+        return {
+            "scenarios": [
+                {
+                    "name": scenario,
+                    "fixture_index": index,
+                    "description": SCENARIO_DESCRIPTIONS[scenario],
+                }
+                for scenario, index in FIXTURES.items()
+            ]
+        }
+
+    @server.tool(name=RUN_TOOL, annotations=READ, structured_output=True)
+    async def run_scenario(scenario: Scenario) -> dict[str, Any]:
+        """Process one predefined synthetic invoice through the real validation pipeline."""
+        try:
+            slots.acquire_nowait()
+        except anyio.WouldBlock:
+            raise AdapterError("DEMO_BUSY") from None
+        try:
+            with anyio.fail_after(40):
+                return await run_fixture(scenario)
+        finally:
+            slots.release()
+
+    return server
+
+
+def create_http_app(
+    *,
+    bind_host: str = "127.0.0.1",
+    port: int = PORT,
+    allowed_hostnames: tuple[str, ...] = (),
+    settings: Settings | None = None,
+    jwks_transport=None,
+):
     bearer = None
     auth = None
-    host = f"127.0.0.1:{port}"
-    protocol = "http"
+    security = transport_security(bind_host, port, allowed_hostnames)
     if settings is not None:
         if settings.auth_mode != "remote" or settings.remote_uploads_enabled:
             raise ValueError("Use dedicated demo authentication settings")
@@ -77,7 +153,6 @@ def create_http_app(*, port: int = PORT, settings: Settings | None = None, jwks_
         settings = Settings.model_validate(settings.model_dump())
         resource = settings.auth_audience
         host = trusted_origin(resource)
-        protocol = "https"
         if resource != f"https://{host}{PATH}":
             raise ValueError("The audience must be the canonical HTTPS MCP URL ending in /mcp")
         bearer = DemoTokenVerifier()
@@ -89,34 +164,16 @@ def create_http_app(*, port: int = PORT, settings: Settings | None = None, jwks_
         )
         if str(auth.issuer_url) != settings.auth_issuer_url:
             raise ValueError("The issuer URL must already be canonical")
+        security = TransportSecuritySettings(
+            allowed_hosts=[host], allowed_origins=[f"https://{host}"]
+        )
 
-    server = StrictServer(
-        "NeuroRoute Hackathon", auth=auth, token_verifier=bearer, log_level="ERROR"
-    )
-    slots = anyio.CapacityLimiter(2)
-
-    @server.tool(annotations=READ, structured_output=True)
-    async def run_invoice_demo(scenario: Scenario) -> dict[str, Any]:
-        """Process one predefined synthetic fixture with scripted responses. Never calls a live provider."""
-        try:
-            slots.acquire_nowait()
-        except anyio.WouldBlock:
-            raise AdapterError("DEMO_BUSY") from None
-        try:
-            with anyio.fail_after(40):
-                return await run_fixture(scenario)
-        finally:
-            slots.release()
-
-    app = server.streamable_http_app(
+    app = create_demo_server(auth=auth, bearer=bearer).streamable_http_app(
         streamable_http_path=PATH,
         stateless_http=True,
         json_response=True,
         max_request_body_size=8192,
-        transport_security=TransportSecuritySettings(
-            allowed_hosts=[host],
-            allowed_origins=[f"{protocol}://{host}"],
-        ),
+        transport_security=security,
     )
     app.router.redirect_slashes = False
     if bearer is not None:

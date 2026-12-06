@@ -4,7 +4,7 @@
 
 ## NR-019 · Hackathon demo
 
-The isolated Streamable HTTP app runs three synthetic invoice scenarios with scripted providers and the existing validation, cost routing and review logic. The GitHub Actions suite passed 360 tests and rehearsed all three cases. [Demo evidence and limits](decisions/NR-019-hackathon-mcp.md)
+The standalone STDIO and Streamable HTTP server exposes two tools for three synthetic invoices. The internal PDF endpoint, validation, cost routing and review flow reuse the existing application. [Demo evidence and limits](decisions/NR-019-hackathon-mcp-mvp.md)
 
 ## NR-017
 

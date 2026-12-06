@@ -1,5 +1,7 @@
 # NR-019 hackathon MCP verification
 
+This records the first NR-019 implementation. For the two-tool standalone server and fixtures 17, 15 and 14, see the [repository-specific revision](NR-019-hackathon-mcp-mvp.md).
+
 Run `python -m neuroroute.hackathon demo all` with the `mcp,workflow` extras installed. This uses [MCP Python SDK 2.3.0 authorization and HTTP support](https://github.com/modelcontextprotocol/python-sdk/blob/v2.3.0/docs/run/authorization.md). NR-019 reuses the existing PDF parser, scripted NR-008 adapter and fixtures, invoice processor, cost router, validator and LangGraph review flow.
 
 ## Observed demo output

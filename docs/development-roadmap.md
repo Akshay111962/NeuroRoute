@@ -4,7 +4,7 @@
 
 ## NR-016 · Proposed remote MCP sequence
 
-[NR-017](decisions/NR-017-verification.md) implemented health-only authentication offline. The [NR-019 hackathon demo](decisions/NR-019-hackathon-mcp.md) uses synthetic fixtures. Production remote MCP and later phases remain subject to the [acceptance gates](decisions/NR-016-public-mcp-architecture.md#implementation-gates).
+[NR-017](decisions/NR-017-verification.md) implemented health-only authentication offline. The [NR-019 hackathon demo](decisions/NR-019-hackathon-mcp-mvp.md) uses synthetic fixtures. Production remote MCP and later phases remain subject to the [acceptance gates](decisions/NR-016-public-mcp-architecture.md#implementation-gates).
 
 | Phase | Planned deliverable |
 | --- | --- |

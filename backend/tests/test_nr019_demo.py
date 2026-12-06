@@ -1,14 +1,26 @@
+import json
+import sys
 from decimal import Decimal
+from pathlib import Path
 
 import httpx
 import httpx2
 import pytest
-from mcp import ClientSession
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamable_http_client
+from neuroroute.benchmarking.mock import Mock
 from neuroroute.core.config import Settings
 from neuroroute.hackathon.__main__ import demo
 from neuroroute.hackathon.demo import run_fixture
-from neuroroute.hackathon.server import PATH, PORT, SCOPE, create_http_app
+from neuroroute.hackathon.server import (
+    LIST_TOOL,
+    PATH,
+    PORT,
+    RUN_TOOL,
+    SCOPE,
+    create_http_app,
+)
 from neuroroute.providers.base import ProviderUnavailable
 from test_auth import AUD, ISSUER, SETTINGS, Endpoint
 from test_auth import keys as keys  # noqa: PLC0414 - pytest fixture re-export
@@ -29,28 +41,52 @@ def disable_live_providers(monkeypatch):
     async def forbidden(*args, **kwargs):
         pytest.fail("A demo tool attempted live inference")
 
+    def no_live_adapter(*args, **kwargs):
+        pytest.fail("The synthetic app constructed a live provider")
+
+    monkeypatch.setattr("neuroroute.main.GroqCloud", no_live_adapter)
+    monkeypatch.setattr("neuroroute.main.LocalOllama", no_live_adapter)
     monkeypatch.setattr("neuroroute.providers.groq.GroqCloud.execute", forbidden)
+    monkeypatch.setattr("httpx.AsyncHTTPTransport.handle_async_request", forbidden)
+    monkeypatch.setattr("httpx2.AsyncHTTPTransport.handle_async_request", forbidden)
     monkeypatch.setattr("neuroroute.providers.ollama.LocalOllama.execute", forbidden)
 
 
 @pytest.mark.anyio
-async def test_all_fixtures_through_streamable_http():
+async def test_all_fixtures_through_streamable_http(monkeypatch):
+    original = Mock.execute
+    predictions = []
+
+    async def record_prediction(self, request):
+        result = await original(self, request)
+        fields = json.loads(result.content)["fields"]
+        predictions.append(
+            (request.model_id, any(field["field"] == "invoice_number" for field in fields))
+        )
+        return result
+
+    monkeypatch.setattr(Mock, "execute", record_prediction)
     execution = await demo("all")
     assert execution["transport"] == "streamable-http"
     assert execution["server"] == "NeuroRoute Hackathon"
-    assert execution["tools"] == ["run_invoice_demo"]
+    assert set(execution["tools"]) == {LIST_TOOL, RUN_TOOL}
+    assert [(s["name"], s["fixture_index"]) for s in execution["scenarios"]] == [
+        ("low_cost_success", 17),
+        ("escalation_success", 15),
+        ("human_review", 14),
+    ]
     low, escalated, review = execution["reports"]
 
     for report in execution["reports"]:
         attempts = report["attempts"]
-        assert report["mode"] == "scripted"
+        assert report["mode"] == "DETERMINISTIC_SIMULATION"
         assert report["provider_billing_performed"] is False
         assert report["invoice_fields"]["total_amount"]["evidence"]
         assert any(
             c["check_type"] == "financial" and c["status"] == "PASS"
             for c in report["validation_checks"]
         )
-        assert report["latency_ms"] >= report["routing_latency_ms"] >= 0
+        assert report["demonstration_latency_ms"] >= report["routing_latency_ms"] >= 0
         assert report["attempt_count"] == len(attempts)
         assert Decimal(report["total_cost"]) == sum(
             Decimal(attempt["cost"]) for attempt in attempts
@@ -71,6 +107,13 @@ async def test_all_fixtures_through_streamable_http():
     assert review["attempt_count"] == 2 and review["validation_verdict"] == "REVIEW_REQUIRED"
     assert review["requires_human_review"] and review["human_review"]["findings"]
     assert review["invoice_fields"]["invoice_number"]["value"] is None
+    assert predictions == [
+        ("fixture-small", True),
+        ("fixture-small", False),
+        ("fixture-large", True),
+        ("fixture-small", False),
+        ("fixture-large", False),
+    ]
 
 
 @pytest.mark.anyio
@@ -117,12 +160,19 @@ async def test_only_fixture_inputs_and_routes(monkeypatch):
             ClientSession(*streams) as session,
         ):
             await session.initialize()
-            tool = (await session.list_tools()).tools[0]
+            tools = {t.name: t for t in (await session.list_tools()).tools}
+            tool = tools[RUN_TOOL]
+            assert (await session.call_tool(LIST_TOOL, {"prompt": "SENSITIVE_MARKER"})).is_error
             assert tool.input_schema["additionalProperties"] is False
             assert set(tool.input_schema["properties"]) == {"scenario"}
+            assert tool.input_schema["properties"]["scenario"]["enum"] == [
+                "low_cost_success",
+                "escalation_success",
+                "human_review",
+            ]
             for args in (
                 {"scenario": "private"},
-                {"scenario": "escalation", "file_path": "SENSITIVE_MARKER"},
+                {"scenario": "escalation_success", "file_path": "SENSITIVE_MARKER"},
                 {"scenario": "low_cost_success", "prompt": "SENSITIVE_MARKER", "mode": "live"},
                 {"scenario": "human_review", "url": "https://example.invalid"},
             ):
@@ -159,7 +209,7 @@ async def test_protected_transport_metadata_and_verified_principal(monkeypatch, 
             "jsonrpc": "2.0",
             "id": 1,
             "method": "tools/call",
-            "params": {"name": "run_invoice_demo", "arguments": {"scenario": "escalation"}},
+            "params": {"name": RUN_TOOL, "arguments": {"scenario": "escalation_success"}},
         }
         accept = {"Accept": "application/json, text/event-stream"}
         missing = await client.post(PATH, json=req, headers=accept)
@@ -206,9 +256,9 @@ async def test_protected_transport_metadata_and_verified_principal(monkeypatch, 
             ClientSession(*streams) as session,
         ):
             await session.initialize()
-            reply = await session.call_tool("run_invoice_demo", {"scenario": "escalation"})
-        assert reply.structured_content == {"scenario": "escalation"}
-        assert calls == ["escalation"]
+            reply = await session.call_tool(RUN_TOOL, {"scenario": "escalation_success"})
+        assert reply.structured_content == {"scenario": "escalation_success"}
+        assert calls == ["escalation_success"]
 
 
 @pytest.mark.parametrize(
@@ -239,3 +289,55 @@ async def test_live_local_failure_never_uses_scripted_provider(monkeypatch):
     assert result["mode"] == "live_local"
     assert result["total_cost"] is None
     assert result["requires_human_review"] and result["invoice_fields"] is None
+
+
+@pytest.mark.parametrize(
+    "allowlist", [(), ("*",), ("demo.example:8001",), ("https://demo.example",)]
+)
+def test_non_loopback_hosts_need_exact_allowlist(allowlist):
+    with pytest.raises(ValueError):
+        create_http_app(bind_host="0.0.0.0", allowed_hostnames=allowlist)
+
+
+@pytest.mark.anyio
+async def test_non_loopback_http_uses_configured_host_and_origin():
+    app = create_http_app(bind_host="0.0.0.0", allowed_hostnames=("demo.example",))
+    url = f"http://demo.example:{PORT}"
+    async with (
+        app.router.lifespan_context(app),
+        httpx2.AsyncClient(transport=httpx2.ASGITransport(app), base_url=url) as client,
+    ):
+        headers = {"Accept": "application/json, text/event-stream"}
+        assert (
+            await client.post(PATH, headers=headers | {"Host": "other.example"}, json={})
+        ).status_code == 421
+        wrong_origin = await client.post(
+            PATH, headers=headers | {"Origin": "https://other.example"}, json={}
+        )
+        assert wrong_origin.status_code == 403
+        client.headers["Origin"] = url
+        async with (
+            streamable_http_client(url + PATH, http_client=client) as streams,
+            ClientSession(*streams) as session,
+        ):
+            await session.initialize()
+            reply = await session.call_tool(LIST_TOOL, {})
+        assert len(reply.structured_content["scenarios"]) == 3
+
+
+@pytest.mark.anyio
+async def test_standalone_stdio_entrypoint():
+    root = Path(__file__).resolve().parents[2]
+    script = root / "tools" / "nr019_demo_mcp.py"
+    params = StdioServerParameters(
+        command=sys.executable, args=[str(script), "--transport", "stdio"], cwd=root
+    )
+    async with stdio_client(params) as streams, ClientSession(*streams) as session:
+        await session.initialize()
+        assert {t.name for t in (await session.list_tools()).tools} == {LIST_TOOL, RUN_TOOL}
+        scenarios = await session.call_tool(LIST_TOOL, {})
+        assert [s["fixture_index"] for s in scenarios.structured_content["scenarios"]] == [
+            17,
+            15,
+            14,
+        ]
