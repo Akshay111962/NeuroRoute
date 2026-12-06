@@ -1,6 +1,6 @@
 # Implementation status
 
-**NR-018 · partially complete.** Opt-in uploads, owner policies, a parsing worker and internal workflow recovery are implemented. Real Supabase verification is pending. [Setup and API](decisions/NR-018-persistence-ownership.md) [Verification](decisions/NR-018-verification.md)
+**NR-018 · partially complete.** Opt-in uploads, owner policies, a parsing worker and internal workflow recovery are implemented. Supabase closeout verification has moved to GitHub Actions and awaits a recorded run. [Setup and API](decisions/NR-018-persistence-ownership.md) [Verification](decisions/NR-018-verification.md)
 
 ## NR-017
 

@@ -1,0 +1,99 @@
+name: NR-018 Supabase closeout
+
+on:
+  push:
+    branches: [feature/NR-018-closeout-supabase-verification]
+    paths:
+      - '.github/workflows/nr018-supabase.yml'
+      - 'backend/**'
+      - 'integration/**'
+      - 'supabase/**'
+      - 'pyproject.toml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nr018-supabase-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.repository == 'Akshay111962/NeuroRoute' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DO_NOT_TRACK: '1'
+      SUPABASE_TELEMETRY_DISABLED: 'true'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.13.16'
+
+      - name: Install backend dependencies
+        id: dependencies
+        run: python -m pip install -e '.[persistence,test,mcp,benchmark,local-eval]'
+
+      - name: Install verified Supabase CLI
+        shell: bash
+        run: |
+          asset=supabase_3.5.0_linux_amd64.tar.gz
+          install -d "$RUNNER_TEMP/supabase-bin"
+          cd "$RUNNER_TEMP/supabase-bin"
+          curl --proto '=https' --fail --silent --show-error --location --retry 2 \
+            "https://github.com/supabase/cli/releases/download/v3.5.0/$asset" -o "$asset"
+          printf '%s  %s\n' bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c "$asset" | sha256sum --check
+          tar -xzf "$asset" supabase
+          test "$(./supabase --version)" = '3.5.0'
+          echo "$PWD" >> "$GITHUB_PATH"
+          ./supabase --version
+
+      - name: Start disposable Supabase stack
+        id: start
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          docker version --format 'Docker server {{.Server.Version}}'
+          test -z "$(docker ps -aq --filter name='^supabase_')"
+          test ! -e supabase/.temp/project-ref
+          test -z "${SUPABASE_ACCESS_TOKEN:-}"
+          # The CLI startup summary contains generated credentials. Discard stdout.
+          if ! supabase start --exclude studio,edge-runtime,realtime,logflare,vector >/dev/null 2>"$RUNNER_TEMP/nr018-start.log"; then
+            docker ps -a --format '{{.Names}} {{.Status}}'
+            echo 'Supabase startup failed. CLI output was kept private.'
+            exit 1
+          fi
+          echo 'Supabase started with health checks enabled'
+
+      - name: Verify local migrations and run pgTAP
+        shell: bash
+        run: |
+          supabase migration up
+          supabase migration list
+          supabase test db
+
+      - name: Seed and test private Storage
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          supabase seed buckets
+          python integration/local_storage.py --from-cli
+
+      - name: Stop this disposable stack
+        if: ${{ always() && steps.start.outcome == 'success' }}
+        timeout-minutes: 3
+        run: supabase stop >/dev/null 2>&1
+
+      - name: Run backend and disposable PostgreSQL regression tests
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          export PG_BIN="$(pg_config --bindir)"
+          "$PG_BIN/postgres" --version
+          python -m pytest -q backend/tests integration
+          python -m pip check

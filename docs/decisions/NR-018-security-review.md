@@ -6,6 +6,8 @@ Following [RFC 6750 §3](https://www.rfc-editor.org/rfc/rfc6750.html#section-3),
 
 Remote mode defaults to two health routes. Only the explicit upload switch enables the three additional handlers. Keep it disabled outside isolated synthetic tests.
 
+The closeout workflow uses a runner-local Supabase stack and synthesized PDF bytes. The Storage smoke test first validates the public key against the local gateway, then tries the public and private object endpoints without a user token. The CLI's credential output stays out of the workflow logs. [Closeout evidence](NR-018-verification.md#github-actions-closeout)
+
 ## Decisions and trust boundaries
 
 - [JWT ID](https://www.rfc-editor.org/rfc/rfc7519#section-4.1.7) is distinct from the one-use grant. Grant hashes bind a 256-bit random capability to the exact verified identity and client. No raw capability is stored.

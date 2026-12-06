@@ -2,6 +2,8 @@
 
 This opt-in backend is for synthetic evaluation. [Verification](NR-018-verification.md) · [Security review](NR-018-security-review.md)
 
+NR-018 closeout runs Supabase checks on an isolated GitHub Actions runner because of the Windows host's memory limits. See the [runner workflow](../../.github/workflows/nr018-supabase.yml) and [verification record](NR-018-verification.md#github-actions-closeout).
+
 ## Setup
 
 1. Install the extras in the project virtual environment with `python -m pip install -e ".[persistence,test,mcp,benchmark]"`. Keep the default local mode for existing local APIs and STDIO. No database is opened at import.
