@@ -4,13 +4,13 @@
 
 ## NR-016 · Proposed remote MCP sequence
 
-[NR-017](decisions/NR-017-verification.md) implemented health-only authentication offline. NR-019 through NR-022 remain planned. Each phase depends on the preceding [acceptance gate](decisions/NR-016-public-mcp-architecture.md#implementation-gates).
+[NR-017](decisions/NR-017-verification.md) implemented health-only authentication offline. The [NR-019 hackathon demo](decisions/NR-019-hackathon-mcp.md) uses synthetic fixtures. Production remote MCP and later phases remain subject to the [acceptance gates](decisions/NR-016-public-mcp-architecture.md#implementation-gates).
 
 | Phase | Planned deliverable |
 | --- | --- |
 | NR-017 | API authentication and centralized authorization |
 | NR-018 | Persistent storage, user ownership and secure invoice upload |
-| NR-019 | Remote MCP Streamable HTTP and OAuth integration |
+| NR-019 | Synthetic Streamable HTTP demo. Production OAuth integration and private remote tools remain planned |
 | NR-020 | Public deployment and operational security |
 | NR-021 | Separate ChatGPT and Claude connection verification |
 | NR-022 | End-to-end invoice demonstration and cost/quality evaluation |

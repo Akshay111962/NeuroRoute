@@ -1,0 +1,134 @@
+from tempfile import TemporaryFile
+from time import perf_counter
+from typing import Literal
+
+import anyio
+
+from neuroroute.benchmarking.dataset import generate, pdf_bytes
+from neuroroute.benchmarking.mock import Mock, mock_catalog
+from neuroroute.core.config import Settings
+from neuroroute.documents.service import parse_upload
+from neuroroute.documents.store import DocumentStore
+from neuroroute.providers.ollama import LocalOllama
+from neuroroute.providers.registry import ExecutionService
+from neuroroute.routing.contracts import Catalog, Model, RoutingPolicy
+from neuroroute.workflows.schemas import Start
+from neuroroute.workflows.service import WorkflowService
+
+Scenario = Literal["low_cost_success", "escalation", "human_review"]
+FIXTURES: dict[Scenario, int] = {"low_cost_success": 1, "escalation": 3, "human_review": 7}
+
+
+def parse_fixture(scenario, settings):
+    # The same NR-008 source documents, rendered as text PDFs so OCR is unnecessary.
+    _, pages, _ = generate(FIXTURES[scenario])
+    with TemporaryFile() as pdf:
+        pdf.write(pdf_bytes(pages))
+        return parse_upload(pdf, settings)
+
+
+async def run_fixture(scenario: Scenario, *, local_model: str | None = None) -> dict:
+    started = perf_counter()
+    # Construct only from internal defaults. Ignore production environment and .env.
+    settings = Settings.model_construct(ocr_mode="disabled", provider_concurrency=1)
+    if local_model is None:
+        catalog = mock_catalog()
+        adapters = {"groq": Mock()}
+        policy = RoutingPolicy(
+            allow_cloud=True,
+            privacy="cloud_permitted",
+            max_cost="1",
+            allow_escalation=True,
+            max_attempts=2,
+            max_seconds=20,
+        )
+    else:
+        adapter = LocalOllama(settings)
+        if not adapter.supports_schema(local_model):
+            raise ValueError("Select an installed, non-cloud Ollama model")
+        catalog = Catalog(
+            models=[
+                Model(
+                    provider_id="ollama",
+                    model_id=local_model,
+                    location="local",
+                    tier=1,
+                    source="explicit local selection",
+                    context_window=16384,
+                    maximum_output_tokens=4096,
+                    workloads=["invoice"],
+                    structured=True,
+                )
+            ]
+        )
+        adapters = {"ollama": adapter}
+        policy = RoutingPolicy(
+            mode="FIXED_MODEL",
+            fixed_model=catalog.models[0].key,
+            allow_unknown_cost=True,
+        )
+    engine = ExecutionService(settings, adapters)
+    documents = DocumentStore(ttl_seconds=180, capacity=1)
+    workflows = WorkflowService(documents, catalog, engine, tolerance=0, capacity=1)
+    try:
+        document = await anyio.to_thread.run_sync(parse_fixture, scenario, settings)
+        documents.add(document)
+        outcome = await workflows.start(
+            Start(
+                document_id=document.document_id, policy=policy, local_only=local_model is not None
+            )
+        )
+        return report(
+            scenario, document.page_count, outcome, started, simulated=local_model is None
+        )
+    finally:
+        workflows.close()
+        documents.clear()
+        await engine.close()
+
+
+def report(scenario, pages, outcome, started, *, simulated):
+    execution = outcome.get("execution")
+    if execution is None:
+        raise RuntimeError("Demo workflow failed before producing an execution report")
+    trace = execution["trace"]
+    result = execution["result"]
+    attempts = [
+        {
+            "model": attempt["model_id"],
+            "routing_reason": attempt["routing_reason"],
+            "provider_outcome": attempt["provider_outcome"],
+            "validation": attempt["validation_outcome"],
+            "input_tokens": attempt["input_tokens"],
+            "output_tokens": attempt["output_tokens"],
+            "cost": attempt["observed_cost"],
+            "external_api_charge": attempt["external_api_charge"],
+            "latency_ms": attempt["latency_ms"],
+            "escalation_reason": attempt["escalation_reason"],
+        }
+        for attempt in trace["attempts"]
+    ]
+    return {
+        "scenario": scenario,
+        "fixture": f"syn-{FIXTURES[scenario]:03}",
+        "mode": "scripted" if simulated else "live_local",
+        "pages": pages,
+        "attempts": attempts,
+        "attempt_count": trace["total_attempts"],
+        "selected_model": attempts[-1]["model"] if attempts else None,
+        "cost_basis": "synthetic tariff on simulated token estimates"
+        if simulated
+        else "compute cost unknown",
+        "cost_currency": trace["currency"] if simulated else None,
+        "total_cost": trace["total_observed_cost"],
+        "provider_billing_performed": False,
+        "latency_ms": round((perf_counter() - started) * 1000, 2),
+        "routing_latency_ms": trace["total_latency_ms"],
+        "validation_verdict": trace["validation_status"],
+        "routing_status": trace["final_status"],
+        "invoice_fields": result["invoice"]["fields"] if result else None,
+        "validation_checks": result["validation"]["checks"] if result else [],
+        "workflow_status": outcome["workflow_status"],
+        "requires_human_review": trace["requires_human_review"],
+        "human_review": outcome["review"],
+    }

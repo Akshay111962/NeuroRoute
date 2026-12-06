@@ -2,6 +2,10 @@
 
 **NR-018 · closeout passed.** GitHub Actions verified the migrations, owner policies and private Storage on a disposable Supabase stack. [Setup and API](decisions/NR-018-persistence-ownership.md) · [Verification](decisions/NR-018-verification.md#github-actions-closeout)
 
+## NR-019 · Hackathon demo
+
+The isolated Streamable HTTP app runs three synthetic invoice scenarios with scripted providers and the existing validation, cost routing and review logic. [Demo evidence and limits](decisions/NR-019-hackathon-mcp.md)
+
 ## NR-017
 
 Remote health authentication implemented offline. Live Auth0, tenant isolation, remote MCP and deployment remain unverified or unimplemented. [Verification](decisions/NR-017-verification.md) [Authentication design](decisions/NR-017-api-authentication.md)

@@ -24,6 +24,31 @@ NeuroRoute is an AI task execution platform under development. Its goal is to re
 
 **NR-008 · Paired invoice evaluation.** NeuroRoute reads PDFs, supports selective OCR, routes extraction under explicit privacy and spending policies, and checks evidence and arithmetic. The benchmark compares four strategies against independent answers. The pilot used real PDF processing and CPU OCR with scripted inference and synthetic tariffs.
 
+## Hackathon MCP demo
+
+Install the existing MCP and workflow extras, then run the self-contained Streamable HTTP demo.
+
+```sh
+python -m pip install -e ".[mcp,workflow]"
+python -m neuroroute.hackathon demo all
+```
+
+This command uses the official Python SDK on both sides of an in-process HTTP connection. It renders synthetic PDFs, extracts their text, routes scripted model responses, verifies evidence and arithmetic, and returns JSON reports. It requires no provider credentials, GPU, Docker or Supabase.
+
+| Scenario | Demonstrated outcome |
+| --- | --- |
+| `low_cost_success` | The smaller model passes validation on the first attempt |
+| `escalation` | The smaller model misses evidence and the stronger model passes the second validation |
+| `human_review` | Both attempts leave evidence unresolved and the workflow pauses for review |
+
+`python -m neuroroute.hackathon serve` binds the isolated app to `http://127.0.0.1:8765/mcp`. Its sole tool is `run_invoice_demo` with one required `scenario` from the table. The report carries the extracted fields and source evidence, per-attempt models and routing reasons, validation checks, token estimates, cumulative simulated cost, measured elapsed time, and review status. The demo reports a review pause and discards the ephemeral workflow when the report returns.
+
+For bearer authentication, `serve --protected` reads the NR-017 environment settings with `NEUROROUTE_AUTH_MODE=remote`. Give the demo a dedicated, canonical HTTPS audience ending in `/mcp` and a token carrying `demo:run`. The SDK serves the resource metadata at `/.well-known/oauth-protected-resource/mcp` for that canonical host. This entry point still binds loopback. The repository includes no public deployment.
+
+For an explicitly authorized Ollama model already installed on this machine, run `python -m neuroroute.hackathon live-local low_cost_success --model MODEL_NAME`. This separate CLI command uses the loopback adapter and reports actual token usage when supplied. Compute cost remains unknown. Local model errors produce no scripted result. The MCP tool always uses scripted responses and accepts no model, prompt, URL, path or private document input.
+
+`python -m neuroroute.hackathon benchmark` runs the NR-008 comparison on these three text PDFs. Its costs and token counts are simulated. In the observed demo comparison, the cascade repaired one of two escalations and averaged 0.002479 simulated USD per task versus 0.002043 for the fixed stronger model. This fixture set provides no estimate of real-world savings. [Execution evidence and limits](docs/decisions/NR-019-hackathon-mcp.md)
+
 ## The problem
 
 An invoice can pass a schema check even when the extracted total comes from the wrong line. If a second attempt fixes that error, both calls contribute to the cost of the usable invoice. Teams comparing providers need to know which results met their acceptance criteria and how much they spent to get those results.
