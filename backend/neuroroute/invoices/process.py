@@ -10,6 +10,7 @@ from neuroroute.providers.base import InvalidOutput, StructuredReply
 from neuroroute.providers.schemas import ProviderUsageMetadata
 from neuroroute.routing.contracts import RoutingPolicy, Task
 from neuroroute.routing.service import Verdict, run
+from neuroroute.validation.confidence import assess_verification
 from neuroroute.validation.evidence import Source
 from neuroroute.validation.financial import ADJUSTMENTS
 from neuroroute.validation.service import REQUIRED, validate_invoice
@@ -46,6 +47,15 @@ def _apply_plan(document, policy, source, recoverable):
     return effective, summary, c.features.incomplete
 
 
+def _annotate_trace(trace, summary):
+    trace["adaptive"] = summary
+    # No verdict exists on a blocked dispatch or a provider-level failure.
+    # Annotate after routing so UNKNOWN cannot alter provider recovery.
+    for entry in trace["attempts"] or [trace]:
+        if "verification" not in entry:
+            entry["verification"] = assess_verification(None).model_dump(mode="json")
+
+
 async def process(document, body, catalog, engine, tolerance, *, on_prediction=None, adaptive: bool = True):
     issue = None
     policy = body.policy
@@ -60,8 +70,8 @@ async def process(document, body, catalog, engine, tolerance, *, on_prediction=N
     if issue:
         outcome = await run(task, policy, catalog, engine, None, issue)
         if adaptive:
-            outcome["trace"]["adaptive"] = dict(enabled=True, status="blocked",
-                                                requested_mode=policy.mode, reason=issue)
+            _annotate_trace(outcome["trace"], dict(enabled=True, status="blocked",
+                                                  requested_mode=policy.mode, reason=issue))
         return outcome
 
     source = Source(document)
@@ -102,13 +112,21 @@ async def process(document, body, catalog, engine, tolerance, *, on_prediction=N
             on_prediction(str(reply.request_id), invoice.fields)
         # Arithmetic failures use verified printed operands. Re-reading cannot repair the document.
         contradiction = any(c.check_type == "financial" and c.status == "FAIL" for c in report.checks)
-        repairable = (bool(invoice.warnings) or len(invoice.fields.line_items or []) != len(source.rows)
+        row_count_mismatch = len(invoice.fields.line_items or []) != len(source.rows)
+        repairable = (bool(invoice.warnings) or row_count_mismatch
                       or any(c.check_type == "evidence" and c.status != "PASS"
                              or c.check_id.startswith("alignment:") for c in report.checks))
-        return Verdict(report.outcome, report.outcome == "VERIFIED", repairable and not contradiction,
-                       dict(invoice=invoice, validation=report), validation_ms)
+        retry = repairable and not contradiction
+        verification = None
+        if adaptive:
+            confidence = assess_verification(report, recoverable_source=recoverable,
+                                             repairable=retry, row_count_mismatch=row_count_mismatch)
+            retry = retry and confidence.retry_recommended
+            verification = confidence.model_dump(mode="json")
+        return Verdict(report.outcome, report.outcome == "VERIFIED", retry,
+                       dict(invoice=invoice, validation=report), validation_ms, verification)
 
     outcome = await run(task, policy, catalog, engine, validate, issue)
     if adaptive:
-        outcome["trace"]["adaptive"] = summary
+        _annotate_trace(outcome["trace"], summary)
     return outcome

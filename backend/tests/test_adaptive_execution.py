@@ -111,6 +111,9 @@ async def test_missing_source_header_prevents_retry():
     d = doc("\n".join(line for line in lines if not line.startswith("Invoice Number")))
     trace, calls = await execute(d)
     assert calls == [LARGE] and not trace["adaptive"]["recoverable_source"]
+    confidence = trace["attempts"][0]["verification"]
+    assert confidence["level"] == "LOW" and not confidence["retry_recommended"]
+    assert "SOURCE_NOT_RECOVERABLE" in confidence["reasons"]
     assert trace["final_status"] == "REVIEW_REQUIRED"
 
 
@@ -138,6 +141,7 @@ async def test_blocked_before_dispatch(case, monkeypatch):
     assert not calls and not trace["attempts"] and not trace["decisions"]
     assert trace["final_status"] == "REVIEW_REQUIRED" and trace["requires_human_review"]
     assert trace["adaptive"]["status"] == "blocked"
+    assert trace["verification"]["level"] == "UNKNOWN"
     assert not trace["adaptive"].get("recoverable_source")
     assert "invoice_extract" not in trace["adaptive"].get("components", ())
     assert "do-not-disclose" not in str(trace)

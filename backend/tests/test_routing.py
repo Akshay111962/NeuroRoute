@@ -137,6 +137,13 @@ async def test_process(scenario, status, count):
     assert trace["final_status"] == status
     assert trace["total_attempts"] == count and calls == ["a","b"][:count]
     assert trace["requires_human_review"] == (status != "ACCEPTED")
+    if scenario in ("rate", "invalid", "deadline"):
+        confidence = trace["attempts"][0]["verification"]
+        assert confidence["level"] == "UNKNOWN" and not confidence["retry_recommended"]
+    if scenario == "arithmetic":
+        confidence = trace["attempts"][0]["verification"]
+        assert confidence["level"] == "LOW" and not confidence["retry_recommended"]
+        assert "FINANCIAL_CONTRADICTION" in confidence["reasons"]
     if scenario in ("repair","both","invalid"):
         assert Decimal(trace["total_observed_cost"]) == Decimal("0.00045")
     if scenario in ("timeout","rate","deadline"):
