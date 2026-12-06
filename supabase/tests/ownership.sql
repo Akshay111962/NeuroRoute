@@ -1,6 +1,9 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 grant usage on schema extensions to nr_web;
+-- Supabase's migration administrator can administer the role, but PostgreSQL
+-- 17 requires a separate SET option. This grant rolls back with the fixtures.
+grant nr_web to current_user with set true;
 set local search_path = extensions, public, pg_catalog;
 
 select plan(66);

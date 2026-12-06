@@ -12,16 +12,15 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpx
+from neuroroute.database.storage import IntegrityError, Storage
 from pypdf import PdfWriter
 from starlette.datastructures import UploadFile
-
-from neuroroute.database.storage import IntegrityError, Storage
 
 
 def cli_values():
     """Read the shell-style status fields as data, without evaluating or logging them."""
     status = subprocess.run(
-        ["supabase", "status", "-o", "env"], capture_output=True, text=True, timeout=30
+        ["supabase", "status", "-o", "env"], check=False, capture_output=True, text=True, timeout=30
     )
     if status.returncode:
         raise SystemExit(f"Could not read the runner stack status (exit {status.returncode})")
@@ -127,6 +126,7 @@ async def verify(origin, secret, public_key):
     ):
         storage = Storage(privileged, config)
         path = storage.path(key)
+        write_started = False
         try:
             await storage.check()
             print("Bucket metadata verified: private, PDF only, 10 MiB")
@@ -136,11 +136,17 @@ async def verify(origin, secret, public_key):
                 f"Public key check returned HTTP {key_check.status_code}"
             )
 
+            write_started = True
             await storage.put(key, upload)
             print("Synthetic PDF uploaded")
-            await upload.seek(0)
+            replacement = PdfWriter()
+            replacement.add_blank_page(width=144, height=72)
+            alternate = io.BytesIO()
+            replacement.write(alternate)
+            other_upload = UploadFile(alternate, size=alternate.tell())
             try:
-                await storage.put(key, upload)
+                await other_upload.seek(0)
+                await storage.put(key, other_upload)
             except httpx.HTTPStatusError as exc:
                 assert duplicate(exc.response), (
                     f"Unexpected overwrite response HTTP {exc.response.status_code}"
@@ -148,6 +154,8 @@ async def verify(origin, secret, public_key):
                 print(f"Overwrite rejected (HTTP {exc.response.status_code})")
             else:
                 raise AssertionError("Overwrite was accepted")
+            finally:
+                await other_upload.close()
 
             await storage.verify(key, upload.size, digest)
             print(f"Read-back size ({upload.size} bytes) and SHA-256 verified")
@@ -159,10 +167,11 @@ async def verify(origin, secret, public_key):
         finally:
             # A failed write response can still leave an object. Always reconcile this random test key.
             await upload.close()
-            await storage.remove(key)
-            missing = await privileged.get(path)
-            assert absent(missing) and b"%PDF-" not in missing.content
-            print(f"Object deleted and absence verified (HTTP {missing.status_code})")
+            if write_started:
+                await storage.remove(key)
+                missing = await privileged.get(path)
+                assert absent(missing) and b"%PDF-" not in missing.content
+                print(f"Object deleted and absence verified (HTTP {missing.status_code})")
 
 
 def main():
