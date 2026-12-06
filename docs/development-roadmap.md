@@ -1,6 +1,6 @@
 # Development roadmap
 
-**NR-018 · partially complete.** Opt-in uploads, owner policies, a parsing worker and internal workflow recovery are implemented. Supabase closeout verification has moved to GitHub Actions and awaits a recorded run. [Setup and API](decisions/NR-018-persistence-ownership.md) [Verification](decisions/NR-018-verification.md)
+**NR-018 · closeout passed.** GitHub Actions verified the migrations, owner policies and private Storage on a disposable Supabase stack. [Setup and API](decisions/NR-018-persistence-ownership.md) · [Verification](decisions/NR-018-verification.md#github-actions-closeout)
 
 ## NR-016 · Proposed remote MCP sequence
 
@@ -49,6 +49,6 @@ NR-006 explicit execution and NR-007 bounded routing passed mocked integration t
 | NR-006 and NR-007 | Verified with mocks | Explicit provider execution, bounded routing and escalation |
 | NR-008 benchmark | Verified in simulation | Fixed and routed trials against frozen synthetic answers |
 | Live evaluation | Planned | Reproduce paired comparisons with local models and independently annotated documents |
-| Persistence and integrations | Partial | NR-018 adds PostgreSQL and a private storage adapter. Redis and a full dashboard remain outside this sequence |
+| Persistence and integrations | Verified in CI | NR-018 verifies PostgreSQL ownership and private Supabase Storage. Redis and a full dashboard remain outside this sequence |
 
 Verify the local model against synthetic reference cases before measuring accuracy, latency, or cost. Later milestones need their own acceptance criteria.

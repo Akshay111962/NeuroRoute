@@ -1,6 +1,6 @@
 # NeuroRoute
 
-**NR-018 · partially complete.** Opt-in uploads, owner policies, a parsing worker and internal workflow recovery are implemented. Supabase closeout verification has moved to GitHub Actions and awaits a recorded run. [Setup and API](docs/decisions/NR-018-persistence-ownership.md) [Verification](docs/decisions/NR-018-verification.md)
+**NR-018 · closeout passed.** GitHub Actions verified the migrations, owner policies and private Storage on a disposable Supabase stack. [Setup and API](docs/decisions/NR-018-persistence-ownership.md) · [Verification](docs/decisions/NR-018-verification.md#github-actions-closeout)
 
 **NR-017 · API authentication verified offline.** Local mode remains the default. By default, remote mode exposes only public and scope-protected health checks. [Configuration and limitations](docs/decisions/NR-017-api-authentication.md)
 
@@ -393,6 +393,6 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Verified offline | NR-017 API security | Restricted remote health routes. Live Auth0 untested |
 | Planned | Integrations and interface | Persistence, background processing and dashboard |
 
-The combined suite passed 353 tests, including 333 backend tests and 20 persistence tests. Storage responses and inference were simulated. Live savings remain unmeasured. [Verification record](docs/decisions/NR-018-verification.md)
+GitHub Actions passed 353 backend and PostgreSQL tests and 66 pgTAP assertions. The separate private Storage smoke test used real Supabase Storage on the runner. Inference remained simulated. [Verification record](docs/decisions/NR-018-verification.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

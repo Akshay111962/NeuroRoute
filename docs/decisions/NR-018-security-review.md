@@ -1,4 +1,4 @@
-# NR-018 security review · partial
+# NR-018 security review
 
 The verifier accepts JWT identifiers of 1–256 visible ASCII characters. This is a local input limit. An identifier is neither an authorization grant nor replay prevention.
 
@@ -6,7 +6,7 @@ Following [RFC 6750 §3](https://www.rfc-editor.org/rfc/rfc6750.html#section-3),
 
 Remote mode defaults to two health routes. Only the explicit upload switch enables the three additional handlers. Keep it disabled outside isolated synthetic tests.
 
-The closeout workflow uses a runner-local Supabase stack and synthesized PDF bytes. The Storage smoke test first validates the public key against the local gateway, then tries the public and private object endpoints without a user token. The CLI's credential output stays out of the workflow logs. [Closeout evidence](NR-018-verification.md#github-actions-closeout)
+The closeout verified that a valid public key could reach the gateway but could not read the synthetic PDF at any of the three tested Storage routes. The original object survived the overwrite attempt and the cleanup check confirmed its absence. pgTAP passed as the restricted runtime role with a transaction-local role grant to the test administrator. The review found no credential patterns in either run log. [Closeout evidence](NR-018-verification.md#github-actions-closeout)
 
 ## Decisions and trust boundaries
 
