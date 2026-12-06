@@ -161,7 +161,11 @@ def anyio_backend():
 
 
 @pytest.mark.anyio
-async def test_paired_scenarios_and_offline_rescore(tmp_path):
+async def test_paired_scenarios_and_offline_rescore(tmp_path, monkeypatch):
+    def unexpected(*args, **kwargs):
+        pytest.fail("A static benchmark invoked adaptive planning")
+
+    monkeypatch.setattr("neuroroute.invoices.process.plan_invoice", unexpected)
     entries = []
     root, out = tmp_path / "data", tmp_path / "run"
     for i in (1, 3, 7, 8):

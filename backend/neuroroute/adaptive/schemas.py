@@ -110,10 +110,10 @@ class ExecutionPlan(Frozen):
         c, p = self.complexity, self.recommendation
         if c != assess(c.features):
             raise ValueError("Assessment differs from versioned rules")
-        if p.mode not in (strategy(c.level), "FIXED_MODEL"):
+        if p.mode != strategy(c.level, p.mode):
             raise ValueError("Invalid recommendation")
-        if p.allow_escalation != (p.max_attempts == 2) or (
-            p.allow_escalation and (c.level != "MEDIUM" or p.mode == "FIXED_MODEL")
+        if (p.mode == "FIXED_MODEL" or c.features.incomplete) and (
+            p.allow_escalation or p.max_attempts != 1
         ):
             raise ValueError("Invalid retry policy")
         # Exact templates reject dangling references and paths bypassing checks.

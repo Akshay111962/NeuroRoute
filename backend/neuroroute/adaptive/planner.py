@@ -4,15 +4,17 @@ from uuid import uuid5
 
 from neuroroute.documents.schemas import ParsedDocument
 from neuroroute.routing.contracts import RoutingPolicy
+from neuroroute.validation.evidence import Source
 
-from .complexity import estimate_complexity
+from .complexity import assess
+from .features import extract_features
 from .schemas import (
     ComplexityFeatures, ExecutionPlan, Level, ModelPolicyRecommendation, PlanEdge, PlanNode,
 )
 
 
-def strategy(level: Level) -> str:
-    return "QUALITY_FIRST" if level == "HIGH" else "COST_FIRST"
+def strategy(level: Level, requested: str) -> str:
+    return "QUALITY_FIRST" if requested == "COST_FIRST" and level == "HIGH" else requested
 
 
 def graph(f: ComplexityFeatures, p: ModelPolicyRecommendation) -> dict:
@@ -35,7 +37,7 @@ def graph(f: ComplexityFeatures, p: ModelPolicyRecommendation) -> dict:
     checks = []
     gates = [gate]
     if not f.incomplete:
-        for attempt in range(p.max_attempts):
+        for attempt in range(p.max_attempts if p.allow_escalation else 1):
             if attempt:
                 gate = node("model_escalation")
                 gates.append(gate)
@@ -64,17 +66,16 @@ def graph(f: ComplexityFeatures, p: ModelPolicyRecommendation) -> dict:
     )
 
 
-def plan_invoice(document: ParsedDocument, policy: RoutingPolicy | None = None) -> ExecutionPlan:
+def plan_invoice(document: ParsedDocument, policy: RoutingPolicy | None = None, *,
+                 source: Source | None = None) -> ExecutionPlan:
     """Describe a possible path under the caller's existing limits. Default to no retry."""
     policy = RoutingPolicy.model_validate(policy.model_dump()) if policy is not None else RoutingPolicy()
-    assessment = estimate_complexity(document)
-    mode = "FIXED_MODEL" if policy.fixed_model else strategy(assessment.level)
-    retry = (
-        assessment.level == "MEDIUM" and mode != "FIXED_MODEL"
-        and policy.allow_escalation and policy.max_attempts == 2
-    )
+    assessment = assess(extract_features(document, source=source))
+    mode = strategy(assessment.level, policy.mode)
+    single = mode == "FIXED_MODEL" or assessment.features.incomplete
     recommendation = ModelPolicyRecommendation(
-        mode=mode, max_attempts=2 if retry else 1, allow_escalation=retry,
+        mode=mode, max_attempts=1 if single else policy.max_attempts,
+        allow_escalation=not single and policy.allow_escalation,
         max_cost=policy.max_cost, currency=policy.currency, max_seconds=policy.max_seconds,
     )
     reasons = {
@@ -85,12 +86,12 @@ def plan_invoice(document: ParsedDocument, policy: RoutingPolicy | None = None) 
     explanations = (reasons[mode], "The original task, model pins and policy restrictions still apply.")
     if assessment.features.incomplete:
         explanations = ("The source is incomplete. Request review without inference.",)
-    elif retry:
-        explanations += ("Retry once only for a recoverable validation issue on a recoverable source.",)
+    elif recommendation.allow_escalation and recommendation.max_attempts > 1:
+        explanations += ("Retry only for a recoverable failure on a recoverable source within limits.",)
     else:
         explanations += ("Stop after one attempt and refer unresolved results for review.",)
     return ExecutionPlan(
-        plan_id=uuid5(document.document_id, assessment.model_dump_json() + policy.model_dump_json()),
+        plan_id=uuid5(document.document_id, "routing-v2:" + assessment.model_dump_json() + policy.model_dump_json()),
         complexity=assessment, recommendation=recommendation,
         routing_explanations=explanations, **graph(assessment.features, recommendation),
     )

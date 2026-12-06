@@ -1,4 +1,4 @@
-"""Advisory invoice planning. No inference or workflow integration."""
+"""Data-only invoice planning for the existing routing engine."""
 
 from .complexity import estimate_complexity
 from .planner import plan_invoice

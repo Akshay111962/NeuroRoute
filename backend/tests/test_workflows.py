@@ -68,6 +68,7 @@ async def test_completion(session, n, count):
     r = (await c.post(START, json=p)).json()
     assert r["workflow_status"] == "COMPLETED" and r["validation_status"] == "VERIFIED"
     assert r["execution"]["trace"]["total_attempts"] == m.calls == count
+    assert r["execution"]["trace"]["adaptive"]["status"] == "applied"
     assert r["completion_time"] and r["orchestration_ms"] >= 0
     print("overhead_ms", r["orchestration_ms"], "attempts", count)
     assert (await c.post(START, json=p)).status_code == 409
@@ -85,6 +86,7 @@ async def test_pause_and_atomic_resume(session, action, expected):
     url = f"{ROOT}/{key}"
     paused = (await c.post(START, json=p)).json()
     assert paused["workflow_status"] == "WAITING_FOR_REVIEW" and paused["review"]["findings"]
+    assert paused["execution"]["trace"]["adaptive"]["plan_id"]
     assert m.calls == 2
     checkpoint = repr((s.saver.storage, s.saver.blobs, s.saver.writes))
     assert key in checkpoint and "Example Buyer" not in checkpoint and "Invoice Number:" not in checkpoint

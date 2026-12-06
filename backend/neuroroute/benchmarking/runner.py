@@ -225,6 +225,7 @@ async def experiment(root, out, config, *, dry=True, cloud=False, local=None):
                                 engine,
                                 settings.validation_tolerance_minor_units,
                                 on_prediction=predictions.__setitem__,
+                                adaptive=False,
                             )
                             trace, result = outcome["trace"], outcome["result"]
                         else:

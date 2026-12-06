@@ -2,7 +2,7 @@ name: NR-020 Adaptive Planner
 
 on:
   push:
-    branches: [feature/NR-020-adaptive-inference-planner]
+    branches: [feature/NR-020-adaptive-inference-planner, feature/NR-020-adaptive-execution]
     paths:
       - '.github/workflows/nr020-planner.yml'
       - 'backend/**'

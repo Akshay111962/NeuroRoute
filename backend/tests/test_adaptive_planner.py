@@ -53,7 +53,7 @@ def test_plan_reproducible_bounded_and_data_only(monkeypatch):
     assert sum(e.condition == "verified" for e in p.edges) == 2
 
 
-def test_low_and_high_do_not_retry():
+def test_low_and_high_preserve_permitted_retry():
     d = invoice(0)
     low = plan_invoice(d, permitted())
     assert low.recommendation.mode == "COST_FIRST"
@@ -61,8 +61,8 @@ def test_low_and_high_do_not_retry():
     high = plan_invoice(d, permitted())
     assert high.recommendation.mode == "QUALITY_FIRST"
     for p in (low, high):
-        assert not p.recommendation.allow_escalation and p.recommendation.max_attempts == 1
-        assert "model_escalation" not in p.components
+        assert p.recommendation.allow_escalation and p.recommendation.max_attempts == 2
+        assert "model_escalation" in p.components
         assert "human_review" in p.components and "financial_validation" in p.components
 
 
@@ -73,9 +73,14 @@ def test_low_and_high_do_not_retry():
 ])
 def test_no_expansion_of_caller_permissions(policy):
     p = plan_invoice(invoice(), policy)
-    assert p.recommendation.max_attempts == 1 and not p.recommendation.allow_escalation
+    assert "model_escalation" not in p.components
+    assert sum(n.component == "invoice_extract" for n in p.nodes) == 1
     if policy and policy.fixed_model:
         assert p.recommendation.mode == "FIXED_MODEL"
+        assert p.recommendation.max_attempts == 1 and not p.recommendation.allow_escalation
+    else:
+        assert p.recommendation.max_attempts == (policy or RoutingPolicy()).max_attempts
+        assert p.recommendation.allow_escalation == (policy or RoutingPolicy()).allow_escalation
 
 
 def test_reject_unknown_nodes_actions_and_conditions():

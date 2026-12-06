@@ -7,7 +7,7 @@ from neuroroute.validation.service import REQUIRED
 from .schemas import ComplexityFeatures
 
 
-def extract_features(document: ParsedDocument) -> ComplexityFeatures:
+def extract_features(document: ParsedDocument, *, source: Source | None = None) -> ComplexityFeatures:
     pages = document.pages
     count = len(pages)
     characters = sum(len(p.text) for p in pages)
@@ -21,7 +21,7 @@ def extract_features(document: ParsedDocument) -> ComplexityFeatures:
         or any(p.page_number != i or p.status != complete or not p.text.strip()
                or p.character_count != len(p.text) for i, p in enumerate(pages, 1))
     )
-    source = Source(document)
+    source = source if source is not None else Source(document)
     covered = set(source.headers)
     if source.marks:
         covered.add("currency")
