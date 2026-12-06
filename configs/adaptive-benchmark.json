@@ -1,0 +1,9 @@
+{
+  "mode": "mock",
+  "split": "test",
+  "include_adaptive": true,
+  "max_documents": 28,
+  "repetitions": 1,
+  "max_calls": 196,
+  "timeout_seconds": 600
+}

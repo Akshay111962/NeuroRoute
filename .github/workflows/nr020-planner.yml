@@ -6,9 +6,11 @@ on:
       - feature/NR-020-adaptive-inference-planner
       - feature/NR-020-adaptive-execution
       - feature/NR-020-adaptive-confidence
+      - feature/NR-020-adaptive-benchmark
     paths:
       - '.github/workflows/nr020-planner.yml'
       - 'backend/**'
+      - 'configs/adaptive-benchmark.json'
       - 'tools/nr019_demo_mcp.py'
       - 'integration/**'
       - 'supabase/migrations/**'
