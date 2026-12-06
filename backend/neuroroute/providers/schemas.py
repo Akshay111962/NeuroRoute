@@ -9,4 +9,5 @@ class ProviderUsageMetadata(Contract):
     model: Text
     input_tokens: Count | None = None
     output_tokens: Count | None = None
+    model_time_ms: Count | None = None
     cost: CostMeasurement | None = None

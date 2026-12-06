@@ -1,1 +1,1 @@
-"""Reserved for agent workflows."""
+"""Opt-in in-memory workflow orchestration."""

@@ -1,0 +1,9 @@
+{
+  "mode": "mock",
+  "split": "test",
+  "baseline": "groq:fixture-large",
+  "repetitions": 2,
+  "max_documents": 28,
+  "max_calls": 280,
+  "timeout_seconds": 600
+}
