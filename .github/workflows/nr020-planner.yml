@@ -7,6 +7,7 @@ on:
       - feature/NR-020-adaptive-execution
       - feature/NR-020-adaptive-confidence
       - feature/NR-020-adaptive-benchmark
+      - feature/NR-021-independent-dataset
     paths:
       - '.github/workflows/nr020-planner.yml'
       - 'backend/**'

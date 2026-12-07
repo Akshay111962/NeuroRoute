@@ -66,4 +66,6 @@ Usage estimates reconcile token counts with frozen tariffs. Forecast cost, provi
 
 ## Limits and future evaluation
 
+NR-021.1 adds a native DocILE reader for independent evaluation preparation. Its fixture tests establish reader behavior. Real-data verification remains **ACCESS_PENDING**. [Dataset contract and mapping assessment](NR-021.1-docile-dataset-adapter.md)
+
 One scripted run on 28 invoices cannot establish production accuracy, latency, confidence calibration or savings. A future evaluation needs independently annotated, authorized unseen documents with difficult layouts, OCR and conflicting evidence, consent for live providers, measured usage, current tariffs and review effort. [DocILE](https://docile.rossum.ai/) is a potential source of field and row annotations subject to access and suitability checks. No external data or models were downloaded.
