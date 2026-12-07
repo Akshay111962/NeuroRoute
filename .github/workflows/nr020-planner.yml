@@ -8,6 +8,7 @@ on:
       - feature/NR-020-adaptive-confidence
       - feature/NR-020-adaptive-benchmark
       - feature/NR-021-independent-dataset
+      - feature/NR-021-confidence-risk-coverage
     paths:
       - '.github/workflows/nr020-planner.yml'
       - 'backend/**'

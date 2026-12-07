@@ -384,6 +384,8 @@ README.md
 
 ## Reproduce the pilot
 
+The NR-021.2 confidence evaluation found 23 exact HIGH predictions and three partial LOW predictions on the 28-document synthetic cohort. Two documents produced no prediction. [Risk–coverage results, retry costs and reproduction command](docs/decisions/NR-021.2-confidence-risk-coverage.md)
+
 NeuroRoute also includes a read-only native DocILE preflight. It checks local PDF and annotation pairs and reports aggregate coverage. Verification on authorized DocILE data is **ACCESS_PENDING**. [Adapter, command and field compatibility](docs/decisions/NR-021.1-docile-dataset-adapter.md)
 
 From the repository root with the project environment activated, install the benchmark extra. Generate the dataset once. The runner refuses to overwrite existing runs. For the three image-only invoices, prepare the [optional CPU OCR stack](#enable-local-ocr) first. Missing OCR remains visible in the results.
