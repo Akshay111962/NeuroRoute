@@ -1,5 +1,7 @@
 # Implementation status
 
+**MVP Release Candidate (Local Mode) · 2026-12-08.** Added the bounded `ExecutionHistory` telemetry ledger (`execution/history.py`), LangGraph Agentic Optimization workflow (`optimization/` with mandatory human approval and `applied_to_production=False`), opt-in `neuroroute_get_analytics` MCP tool (`mcp_server.py --analytics`), lightweight local `/dashboard` UI (`dashboard/`, `api/dashboard.py`, `mvp.py`) including MCP analytics visibility, and final MVP + SNH'26 documentation (`FINAL_ARCHITECTURE.md`, `FINAL_DEMO_RUNBOOK.md`, `FINAL_VERIFICATION.md`, `KNOWN_LIMITATIONS.md`, `RELEASE_READINESS.md`, `artifacts/submission/final/`). Post-edit verification passed **477 backend tests in 70.94s**, `pip check` clean, and `neuroroute.hackathon demo all` over Streamable HTTP. NR-021.3 independent evaluation remains **BLOCKED (0/8 gates)** with `NR-021.3` preregistration (`ffc3e170b7ee3a44f0edc394d199c3e9a340123436db76a815200a70e5b91b36`) and `NR-021.3.2` readiness matrix preserved untouched.
+
 **NR-018 · closeout passed.** GitHub Actions verified the migrations, owner policies and private Storage on a disposable Supabase stack. [Setup and API](decisions/NR-018-persistence-ownership.md) · [Verification](decisions/NR-018-verification.md#github-actions-closeout)
 
 ## NR-019 · Hackathon demo

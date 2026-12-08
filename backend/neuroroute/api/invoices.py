@@ -23,6 +23,9 @@ async def routed_invoice(request: Request, body: ProcessRequest):
         return error(404, "DOCUMENT_NOT_FOUND")
     report = await process(document, body, state.catalog, state.engine,
                            state.settings.validation_tolerance_minor_units)
+    history = getattr(state, "history", None)
+    if history is not None:
+        history.record_routed(report, source="invoice_process")
     return to_jsonable_python(report)
 
 

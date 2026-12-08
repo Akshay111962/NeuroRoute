@@ -18,6 +18,7 @@ def register(app):
         state.engine,
         state.settings.validation_tolerance_minor_units,
         ttl=state.settings.workflow_ttl_seconds,
+        history=getattr(state, "history", None),
     )
     app.include_router(router)
     app.add_exception_handler(WorkflowError, workflow_error)

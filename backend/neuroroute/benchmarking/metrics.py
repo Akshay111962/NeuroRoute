@@ -7,6 +7,8 @@ from decimal import Decimal
 from neuroroute.benchmarking.dataset import SEED
 from neuroroute.benchmarking.scoring import FIELDS, score
 
+RESAMPLES = 2000
+
 
 def ratio(n, d):
     return n / d if d else None
@@ -34,7 +36,7 @@ def paired(differences):
     ci = None
     if len(xs) >= 10:
         rng = random.Random(SEED)
-        means = sorted(sum(rng.choices(xs, k=len(xs))) / len(xs) for _ in range(2000))
+        means = sorted(sum(rng.choices(xs, k=len(xs))) / len(xs) for _ in range(RESAMPLES))
         ci = [means[49], means[1949]]
     return dict(**summary(xs), ci95=ci)
 
@@ -44,6 +46,11 @@ def money(values):
     if any(x is None for x in values):
         return None
     return sum((Decimal(str(x)) for x in values), Decimal(0))
+
+
+def accounting_key(attempt):
+    return (attempt["provider_id"], attempt["cost_basis"], attempt.get("pricing_version") or "",
+            attempt.get("pricing_method") or "", attempt.get("location") or "")
 
 
 def document(truth, raw):
@@ -81,6 +88,8 @@ def document(truth, raw):
     )
     for name in ("observed_cost", "estimated_cost", "billed_cost", "external_api_charge"):
         row[name] = money(a.get(name) for a in attempts)
+    if len({accounting_key(a) for a in attempts}) > 1:
+        row["observed_cost"] = row["estimated_cost"] = None
     row.update(
         escalation_cost=money(a["observed_cost"] for a in attempts[1:]),
         preprocess_ms=raw["preprocess_ms"],
@@ -185,24 +194,44 @@ def aggregate(rows, fields, records):
         attempts_per_document=len(attempts) / n,
     )
     currencies = {r["currency"] for r in rows}
-    bases = {(a["provider_id"], a["cost_basis"]) for a in attempts}
+    bases = {accounting_key(a) for a in attempts}
+    breakdown = defaultdict(list)
+    for raw in records:
+        for a in raw["trace"]["attempts"]:
+            breakdown[raw["trace"]["currency"], *accounting_key(a)].append(a)
     comparable = (
         len(currencies) == 1
         and len(bases) == 1
-        and all(a["pricing_version"] and a["cost_basis"] == "observed_usage_estimate" for a in attempts)
+        and all(all(key) and key[1] == "observed_usage_estimate" for key in bases)
     )
     observed = money(r["observed_cost"] for r in rows) if comparable else None
     cost = dict(
         **samples,
         currency=next(iter(currencies)) if len(currencies) == 1 else None,
         basis=sorted(bases),
+        provider_breakdown=[
+            dict(currency=currency, provider=provider, basis=basis, version=version,
+                 method=method, location=location, attempts=len(group),
+                 usage_estimate=money(a["observed_cost"] for a in group),
+                 external_api_charge=money(a.get("external_api_charge") for a in group),
+                 billed_cost=money(a.get("billed_cost") for a in group))
+            for (currency, provider, basis, version, method, location), group in sorted(breakdown.items())
+        ],
         observed=observed,
         average=observed / n if observed is not None else None,
         per_correct=ratio(observed, correct) if observed is not None else None,
         distribution=summary([r["observed_cost"] for r in rows]) if observed is not None else None,
     )
-    for k in ("estimated_cost", "billed_cost", "external_api_charge", "escalation_cost"):
+    for k in ("billed_cost", "external_api_charge"):
         cost[k] = money(r[k] for r in rows) if len(currencies) == 1 else None
+    cost["estimated_cost"] = money(r["estimated_cost"] for r in rows) if comparable else None
+    cost["escalation_cost"] = money(r["escalation_cost"] for r in rows) if observed is not None else None
+    cost["successful_repair_cost"] = (
+        money(r["escalation_cost"] for r in rows if r["repair"]) if observed is not None else None
+    )
+    cost["escalation_cost_per_repair"] = (
+        ratio(cost["escalation_cost"], quality["repairs"]) if observed is not None else None
+    )
     latency = {k: summary(r[k] for r in rows) for k in rows[0] if k.endswith(("_ms", "_us"))}
     for first, phase in [(True, "first_use_ms"), (False, "subsequent_use_ms")]:
         latency[phase] = summary(a["provider_latency_ms"] for a in attempts if a.get("first_use") == first)
@@ -213,6 +242,8 @@ def compare(groups, metrics):
     base = metrics["baseline"]["cost"]
     comparisons = {}
     for strategy, records in groups.items():
+        if records.keys() != groups["baseline"].keys():
+            raise ValueError("Unpaired document or repetition")
         cost = metrics[strategy]["cost"]
         known = (
             base["observed"] is not None
@@ -241,9 +272,76 @@ def compare(groups, metrics):
             ]
             efficient = not any(p != point and p[0] <= point[0] and p[1] <= point[1] for p in peers)
         comparisons[strategy] = dict(
+            documents=base["documents"],
+            bootstrap=dict(method="paired document percentile", seed=SEED,
+                           resamples=RESAMPLES if base["documents"] >= 10 else 0,
+                           direction="strategy minus baseline"),
+            total_cost_difference=cost["observed"] - base["observed"] if known else None,
             savings_pct=savings,
             pareto_efficient=efficient,
             quality_regression=differences["correct"]["mean"] < 0,
             paired_difference=differences,
         )
     return comparisons
+
+
+def adaptive_behavior(raw, groups, models, metric):
+    """Count observed paths. A missing assessment is not a complexity level."""
+    q, c = metric["quality"], metric["cost"]
+    highest = max(m["tier"] for m in models.values())
+    high_calls = {
+        s: sum(models[a["provider_id"], a["model_id"]]["tier"] == highest
+               for record in records for a in record["trace"]["attempts"])
+        for s, records in raw.items()
+    }
+    levels = {k: dict(tasks=0, initial_models=Counter(), final_models=Counter(), modes=Counter())
+              for k in ("LOW", "MEDIUM", "HIGH", "UNASSESSED")}
+    confidence, final_confidence, blocked = Counter(), Counter(), Counter()
+    cascade = {(r["document_id"], r["repetition"]): r for r in raw["cascade"]}
+    prevented = unresolved = 0
+    for record in raw["adaptive"]:
+        t = record["trace"]
+        key = record["document_id"], record["repetition"]
+        plan = t.get("adaptive", {})
+        bucket = levels[plan.get("complexity_level", "UNASSESSED")]
+        bucket["tasks"] += 1
+        if "effective_mode" in plan:
+            bucket["modes"][plan["effective_mode"]] += 1
+        attempts = t["attempts"]
+        if not attempts:
+            blocked[t.get("source_issue") or t["final_status"]] += 1
+            final_confidence[t.get("verification", {}).get("level", "UNKNOWN")] += 1
+            continue
+        first = attempts[0]
+        bucket["initial_models"][first["provider_id"] + ":" + first["model_id"]] += 1
+        bucket["final_models"][t["selected_model"]] += 1
+        confidence.update(a["verification"]["level"] for a in attempts)
+        final_confidence[attempts[-1]["verification"]["level"]] += 1
+        # Attribute a stop only with a matched first extraction and a demonstrated
+        # confidence veto. Otherwise changed model choice can confound the comparison.
+        static = cascade[key]
+        other = static["trace"]["attempts"]
+        if (len(attempts) == 1 and len(other) == 2 and plan["recoverable_source"]
+                and not first["verification"]["retry_recommended"]
+                and "SOURCE_CONFLICT" in first["verification"]["reasons"]
+                and first["provider_id"] == other[0]["provider_id"]
+                and first["model_id"] == other[0]["model_id"]
+                and record["prediction"] is not None
+                and record["prediction"] == static["attempt_predictions"].get(other[0]["attempt_id"])):
+            prevented += 1
+            unresolved += groups["cascade"][key]["review"]
+    return dict(
+        documents=q["documents"], repetitions=q["repetitions"], tasks=q["tasks"],
+        exact_matches_gained=sum(r["correct"] and not groups["baseline"][k]["correct"]
+                                 for k, r in groups["adaptive"].items()),
+        exact_matches_lost=sum(not r["correct"] and groups["baseline"][k]["correct"]
+                               for k, r in groups["adaptive"].items()),
+        by_complexity=levels, confidence_by_attempt=confidence, final_confidence=final_confidence,
+        blocked=blocked, highest_catalog_tier=highest, high_tier_calls=high_calls,
+        escalations=q["escalations"], successful_repairs=q["repairs"],
+        unsuccessful_repairs=q["escalations"] - q["repairs"],
+        successful_repair_cost=c["successful_repair_cost"],
+        escalation_cost_per_repair=c["escalation_cost_per_repair"],
+        accepted=q["statuses"]["ACCEPTED"], review=sum(r["review"] for r in groups["adaptive"].values()),
+        matched_confidence_stops=prevented, static_still_needed_review=unresolved,
+    )

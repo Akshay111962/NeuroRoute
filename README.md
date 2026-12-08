@@ -1,5 +1,9 @@
 # NeuroRoute
 
+**MVP Release Candidate (Local Mode) · NR-021.3.2 Blocked (0/8 independent gates).** NeuroRoute is a Hybrid AI Task Delegation and Inference Optimization Platform that reduces the total cost of successfully completed AI tasks subject to quality, reliability, privacy, and latency constraints. Financial invoice extraction with field-level source evidence is its first workload.
+
+> See [FINAL_ARCHITECTURE.md](docs/FINAL_ARCHITECTURE.md), [FINAL_DEMO_RUNBOOK.md](docs/FINAL_DEMO_RUNBOOK.md), [FINAL_VERIFICATION.md](docs/FINAL_VERIFICATION.md), [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md), and [RELEASE_READINESS.md](docs/RELEASE_READINESS.md) for the complete MVP release-candidate documentation.
+
 **NR-018 · closeout passed.** GitHub Actions verified the migrations, owner policies and private Storage on a disposable Supabase stack. [Setup and API](docs/decisions/NR-018-persistence-ownership.md) · [Verification](docs/decisions/NR-018-verification.md#github-actions-closeout)
 
 **NR-017 · API authentication verified offline.** Local mode remains the default. By default, remote mode exposes only public and scope-protected health checks. [Configuration and limitations](docs/decisions/NR-017-api-authentication.md)
@@ -23,6 +27,19 @@ NeuroRoute is an AI task execution platform under development. Its goal is to re
 **NR-009 · Local evaluation readiness.** The benchmark supports local model discovery, authorized annotations and paired evaluation. Live inference is blocked by missing models and invoices. [Setup, measurements and permissions](docs/decisions/NR-009-live-local-evaluation.md)
 
 **NR-008 · Paired invoice evaluation.** NeuroRoute reads PDFs, supports selective OCR, routes extraction under explicit privacy and spending policies, and checks evidence and arithmetic. The benchmark compares four strategies against independent answers. The pilot used real PDF processing and CPU OCR with scripted inference and synthetic tariffs.
+
+## MVP Web Dashboard & Agentic Optimization
+
+Launch the complete local MVP (FastAPI gateway, LangGraph invoice review, execution telemetry ledger, Agentic Optimization workflow, and browser dashboard) on loopback:
+
+```powershell
+.\.venv\Scripts\python.exe -m neuroroute.mvp
+```
+
+Open [http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard). Setting `NEUROROUTE_WORKFLOWS_ENABLED=true` and `NEUROROUTE_DASHBOARD_ENABLED=true` with `python -m neuroroute` enables the same local UI and APIs. Both stay disabled by default and are strictly excluded when `NEUROROUTE_AUTH_MODE=remote`.
+
+- **Dashboard capabilities:** Overview KPIs, execution status, provider/model usage, separated cost views (`DETERMINISTIC_SIMULATION` vs estimated vs unknown local compute cost), routing decisions, latency, `verification-v1` quality/confidence, local PDF upload & processing, live LangGraph human review (`ACCEPT_FOR_MANUAL_USE` / `REJECT`), offline NR-020.4/NR-021.2 benchmark snapshots, execution history, and the LangGraph **Agentic Optimization** workflow (analyzes execution history, simulates counterfactual policy impact, pauses at `WAITING_FOR_APPROVAL`, and records advisory decisions without silently modifying live policies).
+- **Opt-in MCP analytics:** Pass `--analytics` (`python -m neuroroute.mcp_server --analytics`) or set `NEUROROUTE_MCP_ANALYTICS_ENABLED=true` to add the read-only `neuroroute_get_analytics` tool alongside the five core STDIO tools.
 
 ## Hackathon MCP demo
 
@@ -101,6 +118,8 @@ Defaults work for local development. To override them, copy [.env.example](.env.
 
 | Variable | Default | Accepted values |
 | --- | --- | --- |
+| `NEUROROUTE_WORKFLOWS_ENABLED` | `false` | `true` or `false` (local mode) |
+| `NEUROROUTE_DASHBOARD_ENABLED` | `false` | `true` or `false` (local mode only; mounts `/dashboard`, `/api/v1/analytics/*`, `/api/v1/optimization/*`, `/api/v1/dashboard/*`) |
 | `NEUROROUTE_PORT` | `8000` | Integer from 1 through 65535 |
 | `NEUROROUTE_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
 | `NEUROROUTE_PDF_MAX_BYTES` | `10485760` (10 MiB) | 1–52428800 bytes per file |
@@ -346,8 +365,8 @@ The invoice contract covers identifiers, dates, parties, taxes, charges, payment
 | Financial validation | Python Decimal, Babel currency precision, deterministic rules | Broader layout and tax support |
 | Testing | pytest, HTTPX, AnyIO | Invoice reference cases and workload evaluation |
 | Data and background work | PostgreSQL queue and private Storage adapter | Live Supabase verification |
-| AI and agent integrations | Ollama and Groq adapters, structured output, optional LangGraph review and MCP SDK 2.3.0 over STDIO | Live evaluation and assistant verification |
-| Frontend | — | React and TypeScript |
+| AI and agent integrations | Ollama and Groq adapters, structured output, optional LangGraph review & optimization workflows, MCP SDK 2.3.0 over STDIO (with opt-in analytics) and isolated Streamable HTTP demo | Live evaluation, remote MCP and assistant verification |
+| Frontend | Lightweight server-served HTML/CSS/JS MVP Dashboard (`/dashboard`, opt-in local mode) | Production React and TypeScript SPA |
 
 ### Repository structure
 
@@ -355,22 +374,27 @@ The invoice contract covers identifiers, dates, parties, taxes, charges, payment
 backend/
   neuroroute/
     __main__.py    # Starts the configured server
+    mvp.py         # Local MVP launcher (workflows + dashboard enabled on loopback)
     main.py        # FastAPI application factory
-    api/           # Health, PDF intake, invoice extraction, and exception handlers
+    api/           # Health, PDF intake, inference, invoices, workflows, uploads, and opt-in dashboard/optimization
     core/          # Settings, logging, shared validation types
     security/      # JWT verification, JWKS cache and authorization policy
     documents/     # PDF parser, selective OCR, worker lifecycle, and evidence
     invoices/      # Contracts, prompts, evidence, normalization, and extraction
-    validation/    # Source checks, financial rules, and validation reports
-    execution/     # Task state and execution metadata
+    validation/    # Source checks, financial rules, confidence (verification-v1), and validation reports
+    adaptive/      # Rule-based complexity estimator (invoice-v1) and declarative planner (routing-v2)
+    execution/     # Task state, execution metadata, and bounded telemetry ledger (ExecutionHistory)
     providers/     # Structured provider interface, Ollama and Groq, usage metadata
     costs/         # Cost measurement contract
     routing/       # Catalog, pricing, eligibility, execution trace and bounded escalation
-    benchmarking/  # Frozen datasets, runner, scoring, paired statistics and reports
+    benchmarking/  # Frozen datasets, runner, scoring, paired statistics, DocILE preflight, and risk-coverage
     quality/       # Reserved for output evaluation
     database/      # PostgreSQL pools, checkpoints and private storage
-    mcp/           # Access controls, tools and filtered API results
-    mcp_server.py  # Local STDIO entry point
+    mcp/           # Access controls, tools, SQLite grants, and filtered API results
+    mcp_server.py  # Local STDIO entry point (optional --analytics)
+    hackathon/     # Isolated NR-019 synthetic demo server & CLI
+    optimization/  # Optional LangGraph agentic optimization workflow (analyze -> simulate -> approve)
+    dashboard/     # Lightweight MVP dashboard UI and read-only benchmark snapshot loader
     workflows/     # Optional invoice graph, bounded state and manual review
   tests/           # API, configuration, and contract tests
 configs/           # Held-out mock benchmark configuration
@@ -383,6 +407,10 @@ README.md
 ```
 
 ## Reproduce the pilot
+
+The NR-021.2 confidence evaluation found 23 exact HIGH predictions and three partial LOW predictions on the 28-document synthetic cohort. Two documents produced no prediction. [Risk–coverage results, retry costs and reproduction command](docs/decisions/NR-021.2-confidence-risk-coverage.md)
+
+NeuroRoute also includes a read-only native DocILE preflight. It checks local PDF and annotation pairs and reports aggregate coverage. Verification on authorized DocILE data is **ACCESS_PENDING**. [Adapter, command and field compatibility](docs/decisions/NR-021.1-docile-dataset-adapter.md)
 
 From the repository root with the project environment activated, install the benchmark extra. Generate the dataset once. The runner refuses to overwrite existing runs. For the three image-only invoices, prepare the [optional CPU OCR stack](#enable-local-ocr) first. Missing OCR remains visible in the results.
 
@@ -430,7 +458,11 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Integration BLOCKED | NR-015 stable Codex assessment | Side-by-side diagnostics completed. Nested permissions and human denial remain unverified |
 | Design | NR-016 public remote MCP | Multi-user storage and remote clients remain planned |
 | Verified offline | NR-017 API security | Restricted remote health routes. Live Auth0 untested |
-| Planned | Integrations and interface | Persistence, background processing and dashboard |
+| Verified in CI | NR-018 Persistence & Storage | PostgreSQL RLS, `SKIP LOCKED` worker, and private Storage on disposable Supabase stack |
+| Verified (Simulation) | NR-019 Hackathon MCP MVP | Standalone synthetic STDIO/Streamable HTTP demo (`low_cost_success`, `escalation_success`, `human_review`) |
+| Verified in Simulation | NR-020 Adaptive Pipeline & NR-021.2 | `invoice-v1` complexity, `routing-v2` plans, `verification-v1` confidence, 5-arm pilot & risk–coverage |
+| Blocked (0/8 gates) | NR-021.3 Independent Evaluation | Native DocILE adapter ready (`ACCESS_PENDING`); independent data, models, runtime & truth blocked |
+| Verified locally | MVP Dashboard & Agentic Optimization | Execution telemetry ledger, LangGraph optimization workflow (`WAITING_FOR_APPROVAL`), opt-in MCP analytics, `/dashboard` UI |
 
 GitHub Actions passed 353 backend and PostgreSQL tests and 66 pgTAP assertions. The separate private Storage smoke test used real Supabase Storage on the runner. Inference remained simulated. [Verification record](docs/decisions/NR-018-verification.md)
 

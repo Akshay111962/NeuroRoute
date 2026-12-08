@@ -11,6 +11,7 @@ from neuroroute.api.errors import register_exception_handlers
 from neuroroute.core.config import Settings
 from neuroroute.documents.errors import DocumentRejected
 from neuroroute.documents.store import DocumentStore
+from neuroroute.execution.history import ExecutionHistory
 from neuroroute.providers.base import ProviderAdapter, ProviderError
 from neuroroute.providers.groq import GroqCloud
 from neuroroute.providers.registry import ExecutionService
@@ -33,6 +34,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         if app.state.settings.workflows_enabled:
             app.state.workflows.close()
+        if getattr(app.state, "demo_workflows", None) is not None:
+            app.state.demo_workflows.close()
+        app.state.history.clear()
         app.state.documents.clear()
         await app.state.engine.close()
         logger.info("Application stopped", extra={"event": "application_stopped"})
@@ -100,6 +104,7 @@ def create_app(
     app.state.settings = settings
     app.state.pdf_slots = CapacityLimiter(2)
     app.state.documents = DocumentStore(app.state.settings.document_ttl_seconds)
+    app.state.history = ExecutionHistory()
     if provider_adapters is None:
         provider_adapters = {
             "ollama": LocalOllama(app.state.settings), "groq": GroqCloud(app.state.settings),
@@ -119,4 +124,8 @@ def create_app(
         from neuroroute.api.workflows import register
 
         register(app)
+    if app.state.settings.dashboard_enabled:
+        from neuroroute.api.dashboard import register_dashboard
+
+        register_dashboard(app)
     return app

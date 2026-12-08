@@ -18,6 +18,7 @@ class Verdict:
     recoverable: bool
     result: object
     validation_ms: float | None = None
+    verification: dict | None = None
 
 
 def now():
@@ -107,6 +108,8 @@ async def run(task, policy, catalog, engine, validate: Callable[[Completion], Ve
                     attempt["quality_gate_ms"] = (perf_counter() - validation_start) * 1000
                 result = verdict.result
                 attempt["validation_ms"] = verdict.validation_ms
+                if verdict.verification is not None:
+                    attempt["verification"] = verdict.verification
                 trace["result_attempt_id"] = attempt["attempt_id"]
                 trace["validation_status"] = attempt["validation_outcome"] = verdict.status
                 status = "ACCEPTED" if verdict.accepted else "REVIEW_REQUIRED"

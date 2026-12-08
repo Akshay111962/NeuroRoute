@@ -44,7 +44,7 @@ class StrictServer(MCPServer):
             raise ToolError("INVALID_INPUT_OR_API_RESPONSE") from None
 
 
-def create_server(config: Config, transport=None):
+def create_server(config: Config, transport=None, *, include_analytics: bool = False):
     @asynccontextmanager
     async def lifespan(_):
         nonlocal client
@@ -141,5 +141,12 @@ def create_server(config: Config, transport=None):
         if field:
             await anyio.to_thread.run_sync(grants.consume, config, grants.status(config, workflow_id, field))
         return views.workflow(await api(f"/api/v1/workflows/{workflow_id}"), workflow_id, field)
+
+    if include_analytics or config.analytics_enabled:
+
+        @server.tool(annotations=READ)
+        async def neuroroute_get_analytics() -> dict[str, Any]:
+            """Read sanitized aggregate execution, cost, and quality analytics from local dashboard API."""
+            return views.analytics(await api("/api/v1/analytics/summary"))
 
     return server

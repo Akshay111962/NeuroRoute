@@ -20,7 +20,11 @@ async def providers(request: Request):
 @router.post("/inference", response_model=Completion)
 async def infer(request: Request, body: Inference):
     try:
-        return await request.app.state.engine.execute(body)
+        completion = await request.app.state.engine.execute(body)
+        history = getattr(request.app.state, "history", None)
+        if history is not None:
+            history.record_inference(completion)
+        return completion
     except InvalidOutput:
         raise ProviderError("INVALID_MODEL_OUTPUT", 502) from None
     except TimeoutError:

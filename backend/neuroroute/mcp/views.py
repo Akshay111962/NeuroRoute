@@ -9,6 +9,7 @@ from pydantic import BaseModel, StrictBool, TypeAdapter
 
 from neuroroute.core.contracts import Count
 from neuroroute.documents.schemas import ExtractionStatus
+from neuroroute.execution.history import AnalyticsSummary
 from neuroroute.invoices.schemas import ExtractedInvoiceFields, HeaderField, ItemField
 from neuroroute.mcp.access import AdapterError
 from neuroroute.workflows.schemas import Action, Status
@@ -159,3 +160,11 @@ def workflow(data, key, field=None, starting=False):
             raise AdapterError("FIELD_WITHHELD")
         result["fields"] = {field: selected}
     return result
+
+
+def analytics(data):
+    """Sanitized aggregate analytics view. Excludes raw document text and secrets."""
+    summary = AnalyticsSummary.model_validate(data)
+    if SECRET.search(summary.model_dump_json()):
+        raise AdapterError("INVALID_API_RESPONSE")
+    return summary.model_dump(mode="json")

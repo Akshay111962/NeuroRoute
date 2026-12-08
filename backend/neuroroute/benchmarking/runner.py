@@ -37,6 +37,7 @@ class Experiment(Contract):
     split: Literal["dev", "test"] = "dev"
     baseline: str = "groq:fixture-large"
     additional_fixed: list[str] = []
+    include_adaptive: bool = False
     max_documents: int = Field(36, ge=1, le=500)
     repetitions: int = Field(1, ge=1, le=10)
     max_calls: int = Field(360, ge=0, le=10000)
@@ -49,6 +50,8 @@ class Experiment(Contract):
 
 def plan(config, catalog, engine, manifest, samples, cloud):
     simulated = config.mode == "mock"
+    if config.include_adaptive and (not simulated or manifest["origin"] != "synthetic"):
+        raise ValueError("Adaptive comparison requires synthetic mock execution")
     if cloud and (simulated or manifest["origin"] != "synthetic"):
         raise ValueError("Live cloud execution requires original synthetic samples")
     if cloud and (config.spending_cap is None or not engine.adapters["groq"].enabled):
@@ -69,12 +72,28 @@ def plan(config, catalog, engine, manifest, samples, cloud):
         "quality": ("QUALITY_FIRST", None),
     }
     strategies.update({f"fixed_{i}": ("FIXED_MODEL", key) for i, key in enumerate(fixed[1:])})
-    calls = len(samples) * config.repetitions * (len(strategies) + 1)
-    if calls > config.max_calls:
-        raise ValueError("Worst-case provider calls exceed run limit")
+    if config.include_adaptive:
+        strategies["adaptive"] = ("COST_FIRST", None)
     cap = config.spending_cap
     if simulated and cap is None:
         cap = Decimal(1000)
+    policies = {
+        key: RoutingPolicy(
+            mode=mode,
+            fixed_model=model,
+            currency=config.currency,
+            allow_cloud=authorized,
+            privacy="cloud_permitted" if authorized else "local_only",
+            allow_unknown_cost=cap is None,
+            max_cost=cap,
+            allow_escalation=key in ("cascade", "adaptive"),
+            max_attempts=2 if key in ("cascade", "adaptive") else 1,
+        )
+        for key, (mode, model) in strategies.items()
+    }
+    calls = len(samples) * config.repetitions * sum(p.max_attempts for p in policies.values())
+    if calls > config.max_calls:
+        raise ValueError("Worst-case provider calls exceed run limit")
     reservation = None
     if cap is not None:
         bounds = []
@@ -87,20 +106,6 @@ def plan(config, catalog, engine, manifest, samples, cloud):
         reservation = max(bounds) * calls
         if reservation > cap:
             raise ValueError("Worst-case spending exceeds run cap")
-    policies = {
-        key: RoutingPolicy(
-            mode=mode,
-            fixed_model=model,
-            currency=config.currency,
-            allow_cloud=authorized,
-            privacy="cloud_permitted" if authorized else "local_only",
-            allow_unknown_cost=cap is None,
-            max_cost=cap,
-            allow_escalation=key == "cascade",
-            max_attempts=2 if key == "cascade" else 1,
-        )
-        for key, (mode, model) in strategies.items()
-    }
     return policies, calls, reservation
 
 
@@ -158,6 +163,8 @@ def snapshot(config, catalog, policies, calls, reservation, settings, manifest, 
 
 
 async def experiment(root, out, config, *, dry=True, cloud=False, local=None):
+    if config.include_adaptive and (config.mode != "mock" or cloud or local is not None):
+        raise ValueError("Adaptive comparison requires synthetic mock execution")
     manifest, samples = load(root, config.split, config.max_documents)
     if manifest["origin"] == "private" and local is None:
         raise ValueError("Private cohorts require local preflight")
@@ -225,6 +232,7 @@ async def experiment(root, out, config, *, dry=True, cloud=False, local=None):
                                 engine,
                                 settings.validation_tolerance_minor_units,
                                 on_prediction=predictions.__setitem__,
+                                adaptive=config.include_adaptive and strategy == "adaptive",
                             )
                             trace, result = outcome["trace"], outcome["result"]
                         else:

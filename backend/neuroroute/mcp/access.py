@@ -19,6 +19,7 @@ class Config(BaseSettings):
     allowed_dirs: str = ""
     request_timeout_seconds: float = Field(180, gt=0, le=600)
     pdf_max_bytes: int = Field(10485760, ge=1, le=52428800, validation_alias="NEUROROUTE_PDF_MAX_BYTES")
+    analytics_enabled: bool = False
 
     @field_validator("api_url")
     @classmethod
