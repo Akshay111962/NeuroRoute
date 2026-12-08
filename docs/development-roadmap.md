@@ -1,5 +1,7 @@
 # Development roadmap
 
+**MVP Release Candidate (Local Mode) · 2026-12-07.** Core platform, local STDIO MCP (plus opt-in analytics), NR-019 synthetic demo, adaptive planner/confidence, LangGraph agentic optimization, and lightweight local `/dashboard` UI are complete and verified locally with mocks/simulation. [Release readiness](RELEASE_READINESS.md) · [Known limitations](KNOWN_LIMITATIONS.md)
+
 **NR-018 · closeout passed.** GitHub Actions verified the migrations, owner policies and private Storage on a disposable Supabase stack. [Setup and API](decisions/NR-018-persistence-ownership.md) · [Verification](decisions/NR-018-verification.md#github-actions-closeout)
 
 ## NR-016 · Proposed remote MCP sequence

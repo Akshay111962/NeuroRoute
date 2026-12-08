@@ -33,17 +33,42 @@ class Entry:
 
 
 class WorkflowService:
-    def __init__(self, documents, catalog, engine, tolerance, ttl=600, capacity=8):
+    def __init__(
+        self,
+        documents,
+        catalog,
+        engine,
+        tolerance,
+        ttl=600,
+        capacity=8,
+        *,
+        history=None,
+        simulated_history: bool = False,
+    ):
         self.documents = documents
         self.catalog = catalog
         self.engine = engine
         self.tolerance = tolerance
         self.ttl = ttl
         self.capacity = capacity
+        self.history = history
+        self.simulated_history = simulated_history
         self.records: dict[str, Entry] = {}
         self.expired: dict[str, None] = {}
         self.saver = InMemorySaver()
         self.graph = build(self)
+
+    def _record_history(self, entry: Entry) -> None:
+        if self.history is None or entry.execution is None:
+            return
+        self.history.record_routed(
+            entry.execution,
+            source="synthetic_demo" if self.simulated_history else "workflow",
+            workflow_id=entry.state["workflow_id"],
+            workflow_status=entry.state["workflow_status"],
+            human_decision=entry.state.get("human_decision"),
+            simulated=self.simulated_history,
+        )
 
     def _expire(self, key):
         entry = self.records.pop(key, None)
@@ -153,6 +178,7 @@ class WorkflowService:
         )
         entry = self.records[key] = Entry(request, state)
         await self._invoke(key, entry, None)
+        self._record_history(entry)
         return self.status(request.workflow_id)
 
     def _waiting(self, key):
@@ -168,6 +194,7 @@ class WorkflowService:
         if decision.action == "ACCEPT_FOR_MANUAL_USE" and entry.execution["result"] is None:
             raise WorkflowError("NO_RESULT_TO_ACCEPT")
         await self._invoke(key, entry, Command(resume=decision.model_dump()))
+        self._record_history(entry)
         return self.status(workflow_id)
 
     def cancel(self, workflow_id: UUID):
@@ -180,6 +207,7 @@ class WorkflowService:
             completion_time=now(),
         )
         self.saver.delete_thread(key)
+        self._record_history(entry)
         return self.status(workflow_id)
 
     async def _invoke(self, key, entry, command):
