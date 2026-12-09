@@ -364,7 +364,7 @@ The invoice contract covers identifiers, dates, parties, taxes, charges, payment
 | Document intake | pypdf, Starlette, python-multipart, AnyIO; optional pypdfium2 and PaddleOCR | Advanced layout analysis |
 | Financial validation | Python Decimal, Babel currency precision, deterministic rules | Broader layout and tax support |
 | Testing | pytest, HTTPX, AnyIO | Invoice reference cases and workload evaluation |
-| Data and background work | PostgreSQL queue and private Storage adapter | Live Supabase verification |
+| Data and background work | PostgreSQL queue (`nr`), LangGraph checkpoints (`nr_checkpoints`), and private Storage (`invoice-quarantine`) verified on hosted Supabase (`neuroroute-prod`) | Live Auth0 OIDC and public deployment |
 | AI and agent integrations | Ollama and Groq adapters, structured output, optional LangGraph review & optimization workflows, MCP SDK 2.3.0 over STDIO (with opt-in analytics) and isolated Streamable HTTP demo | Live evaluation, remote MCP and assistant verification |
 | Frontend | Lightweight server-served HTML/CSS/JS MVP Dashboard (`/dashboard`, opt-in local mode) | Production React and TypeScript SPA |
 
@@ -463,7 +463,8 @@ On macOS or Linux, use `.venv/bin/python -m pytest -q`. The suite exercises the 
 | Verified in Simulation | NR-020 Adaptive Pipeline & NR-021.2 | `invoice-v1` complexity, `routing-v2` plans, `verification-v1` confidence, 5-arm pilot & risk–coverage |
 | Blocked (0/8 gates) | NR-021.3 Independent Evaluation | Native DocILE adapter ready (`ACCESS_PENDING`); independent data, models, runtime & truth blocked |
 | Verified locally | MVP Dashboard & Agentic Optimization | Execution telemetry ledger, LangGraph optimization workflow (`WAITING_FOR_APPROVAL`), opt-in MCP analytics, `/dashboard` UI |
+| Verified (Hosted Supabase) | NR-024 Hosted Supabase Integration | Migrations, restricted runtime roles, private `invoice-quarantine` Storage, `nr_checkpoints`, 3-identity isolation, worker lease & review restore on `neuroroute-prod` (synthetic harness, mocked inference) |
 
-GitHub Actions passed 353 backend and PostgreSQL tests and 66 pgTAP assertions. The separate private Storage smoke test used real Supabase Storage on the runner. Inference remained simulated. [Verification record](docs/decisions/NR-018-verification.md)
+Combined local verification passed **530 backend and disposable PostgreSQL 17.5 tests in 106.23s** (`pip check` clean). Hosted integration checks passed against `neuroroute-prod` (`anoqbluohuqqfstyaurs`, Tokyo) using synthetic principals and mocked inference. [NR-024 record](docs/decisions/NR-024-hosted-supabase.md) · [NR-018 record](docs/decisions/NR-018-verification.md)
 
 When a change affects setup, configuration, routes, architecture, or feature status, update this README alongside the implementation and its verification record. [Development workflow](docs/CODEX_WORKFLOW.md)

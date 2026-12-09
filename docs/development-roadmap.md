@@ -1,5 +1,7 @@
 # Development roadmap
 
+**NR-024 Hosted Supabase · VERIFIED — HOSTED SUPABASE INTEGRATION COMPLETE · 2026-12-10.** Hosted PostgreSQL migrations, restricted runtime roles, private `invoice-quarantine` Storage, LangGraph `nr_checkpoints` persistence, 3-identity RLS isolation, worker lease recovery, and workflow reconnect recovery passed on `neuroroute-prod` (`anoqbluohuqqfstyaurs`, `ap-northeast-1`) using synthetic principals and mocked inference, alongside **530 passed local backend + PostgreSQL integration tests in 106.23s**. Live Auth0 OIDC and public deployment remain pending. [NR-024 hosted record](decisions/NR-024-hosted-supabase.md)
+
 **MVP Release Candidate (Local Mode) · 2026-12-07.** Core platform, local STDIO MCP (plus opt-in analytics), NR-019 synthetic demo, adaptive planner/confidence, LangGraph agentic optimization, and lightweight local `/dashboard` UI are complete and verified locally with mocks/simulation. [Release readiness](RELEASE_READINESS.md) · [Known limitations](KNOWN_LIMITATIONS.md)
 
 **NR-018 · closeout passed.** GitHub Actions verified the migrations, owner policies and private Storage on a disposable Supabase stack. [Setup and API](decisions/NR-018-persistence-ownership.md) · [Verification](decisions/NR-018-verification.md#github-actions-closeout)
@@ -51,6 +53,6 @@ NR-006 explicit execution and NR-007 bounded routing passed mocked integration t
 | NR-006 and NR-007 | Verified with mocks | Explicit provider execution, bounded routing and escalation |
 | NR-008 benchmark | Verified in simulation | Fixed and routed trials against frozen synthetic answers |
 | Live evaluation | Planned | Reproduce paired comparisons with local models and independently annotated documents |
-| Persistence and integrations | Verified in CI | NR-018 verifies PostgreSQL ownership and private Supabase Storage. Redis and a full dashboard remain outside this sequence |
+| Persistence and integrations | Verified on hosted Supabase (synthetic harness) | NR-018 CI disposable stack and NR-024 hosted verification on `neuroroute-prod` (migrations, `nr_web`/`nr_worker`/`nr_checkpoint`, private `invoice-quarantine` Storage, `nr_checkpoints`, RLS isolation, worker lease & review restore). Live Auth0 and public deployment remain pending |
 
 Verify the local model against synthetic reference cases before measuring accuracy, latency, or cost. Later milestones need their own acceptance criteria.
