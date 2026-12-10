@@ -1,6 +1,6 @@
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from anyio import CapacityLimiter
 from fastapi import Depends, FastAPI
@@ -48,22 +48,27 @@ async def remote_lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with AsyncClient(
         timeout=settings.auth_http_timeout_seconds, trust_env=False, follow_redirects=False
     ) as client:
-        app.state.verifier = TokenVerifier(settings, KeyCache(settings, client))
+        key_cache = KeyCache(settings, client)
+        app.state.verifier = TokenVerifier(settings, key_cache)
         logger.info("Application started", extra={"event": "application_started"})
         try:
-            if settings.remote_uploads_enabled:
-                from neuroroute.database.storage import resources
+            async with AsyncExitStack() as stack:
+                if settings.remote_uploads_enabled:
+                    from neuroroute.database.storage import resources
 
-                async with resources("nr_web") as services:
-                    app.state.services = services
+                    app.state.services = await stack.enter_async_context(resources("nr_web"))
                     app.state.pdf_slots = CapacityLimiter(2)
-                    try:
-                        yield
-                    finally:
-                        del app.state.services
-            else:
+                if settings.remote_mcp_enabled:
+                    from neuroroute.mcp.remote import create_mcp_verifier
+
+                    app.state.mcp_verifier = create_mcp_verifier(settings, key_cache)
+                    await stack.enter_async_context(app.state.mcp_session_manager.run())
                 yield
         finally:
+            if hasattr(app.state, "services"):
+                del app.state.services
+            if hasattr(app.state, "mcp_verifier"):
+                del app.state.mcp_verifier
             del app.state.verifier
             logger.info("Application stopped", extra={"event": "application_stopped"})
 
@@ -91,6 +96,10 @@ def create_app(
             from neuroroute.api.uploads import router
 
             app.include_router(router, prefix="/api/v1")
+        if app.state.settings.remote_mcp_enabled:
+            from neuroroute.mcp.remote import register_remote_mcp
+
+            app.state.mcp_session_manager = register_remote_mcp(app, app.state.settings)
         return app
 
     app = FastAPI(
