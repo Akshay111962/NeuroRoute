@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +22,17 @@ def trusted_origin(value: str) -> str:
 
 class Settings(BaseSettings):
     remote_uploads_enabled: bool = False
+    remote_mcp_enabled: bool = Field(
+        default=False,
+        validation_alias=AliasChoices(
+            "remote_mcp_enabled",
+            "NEUROROUTE_REMOTE_MCP_ENABLED",
+            "NEUROUTE_REMOTE_MCP_ENABLED",
+        ),
+    )
+    remote_mcp_resource_uri: str = ""
+    remote_mcp_allowed_hosts: tuple[str, ...] = ()
+    remote_mcp_allowed_origins: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def require_remote_upload_mode(self):
@@ -97,4 +108,50 @@ class Settings(BaseSettings):
             or self.auth_audience in (*clients, self.auth_issuer_url.rstrip("/") + "/userinfo")
         ):
             raise ValueError("Configure a distinct API audience")
+        return self
+
+    @model_validator(mode="after")
+    def validate_remote_mcp(self):
+        if not self.remote_mcp_enabled:
+            return self
+        if self.auth_mode != "remote":
+            raise ValueError("Remote MCP requires remote authentication")
+        resource = self.remote_mcp_resource_uri
+        resource_host = trusted_origin(resource)
+        if resource != f"https://{resource_host}/mcp":
+            raise ValueError("Remote MCP resource URI must be canonical HTTPS ending in /mcp")
+        if resource in (
+            self.auth_audience,
+            *self.auth_allowed_client_ids,
+            self.auth_issuer_url.rstrip("/") + "/userinfo",
+        ):
+            raise ValueError("Remote MCP resource URI must be distinct from portal/client audiences")
+        hosts = self.remote_mcp_allowed_hosts
+        if not hosts or len(set(hosts)) != len(hosts):
+            raise ValueError("Configure distinct allowed hosts for remote MCP")
+        host_pattern = re.compile(
+            r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+(?::[1-9][0-9]{0,4})?"
+        )
+        bare_hosts = set()
+        for host in hosts:
+            if not host_pattern.fullmatch(host):
+                raise ValueError("Use exact lowercase hostnames (optional port) for remote MCP")
+            name, _, port_str = host.partition(":")
+            if port_str and int(port_str) > 65535:
+                raise ValueError("Invalid port in remote MCP allowed host")
+            bare_hosts.add(name)
+        if resource_host not in bare_hosts:
+            raise ValueError("Remote MCP allowed hosts must include the resource URI host")
+        for origin in self.remote_mcp_allowed_origins:
+            origin_parts = urlsplit(origin)
+            if (
+                origin_parts.scheme != "https"
+                or not origin_parts.netloc
+                or origin_parts.path
+                or origin_parts.query
+                or origin_parts.fragment
+                or "*" in origin
+                or origin != f"https://{origin_parts.netloc.lower()}"
+            ):
+                raise ValueError("Use canonical HTTPS origins without wildcards or paths for remote MCP")
         return self
