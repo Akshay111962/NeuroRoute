@@ -375,7 +375,9 @@ def create_remote_mcp_server(app, settings: Settings, policy: AuthorizationPolic
                 row = await one(
                     db,
                     """select id, status, stage, execution, decision
-                    from nr.workflows where id=%s""",
+                    from nr.workflows
+                    where id=%s
+                      and (tenant_id, owner_id) in (select * from nr.context())""",
                     (workflow_id,),
                 )
         except AccessDenied:
