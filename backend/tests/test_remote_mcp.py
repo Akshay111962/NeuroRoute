@@ -406,7 +406,8 @@ async def test_per_tool_scope_and_tenant_ownership_enforcement(
     }
 
     @asynccontextmanager
-    async def fake_owned(_connections, principal):
+    async def fake_owned(_connections, principal, *, read_only=False):
+        assert read_only
         if principal.subject not in owners:
             raise AccessDenied
         yield principal.subject
@@ -479,7 +480,8 @@ async def test_concurrent_request_context_and_stateless_isolation(
     observed = []
 
     @asynccontextmanager
-    async def slow_owned(_connections, principal):
+    async def slow_owned(_connections, principal, *, read_only=False):
+        assert read_only
         # Deliberately yield across event loop turns to detect any shared mutable state.
         await asyncio.sleep(0.01)
         observed.append(principal.subject)

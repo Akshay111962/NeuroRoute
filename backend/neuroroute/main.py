@@ -58,13 +58,25 @@ async def remote_lifespan(app: FastAPI) -> AsyncIterator[None]:
 
                     app.state.services = await stack.enter_async_context(resources("nr_web"))
                     app.state.pdf_slots = CapacityLimiter(2)
+                    if settings.remote_mcp_enabled:
+                        app.state.mcp_db = app.state.services[1]
                 if settings.remote_mcp_enabled:
+                    from neuroroute.database.pool import load_mcp_database, mcp_database_pool
                     from neuroroute.mcp.remote import create_mcp_verifier
 
+                    if not hasattr(app.state, "mcp_db"):
+                        db_cfg = load_mcp_database()
+                        app.state.mcp_db = (
+                            await stack.enter_async_context(mcp_database_pool(db_cfg))
+                            if db_cfg is not None
+                            else None
+                        )
                     app.state.mcp_verifier = create_mcp_verifier(settings, key_cache)
                     await stack.enter_async_context(app.state.mcp_session_manager.run())
                 yield
         finally:
+            if hasattr(app.state, "mcp_db"):
+                del app.state.mcp_db
             if hasattr(app.state, "services"):
                 del app.state.services
             if hasattr(app.state, "mcp_verifier"):
