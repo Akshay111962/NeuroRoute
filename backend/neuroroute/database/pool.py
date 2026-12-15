@@ -1,16 +1,26 @@
-from contextlib import asynccontextmanager
+import logging
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
+from psycopg import Error
 from psycopg.rows import dict_row
-from psycopg_pool import AsyncConnectionPool
+from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from pydantic import Field, SecretStr, ValidationError, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, SettingsConfigDict, SettingsError
 
 from neuroroute.core.config import trusted_origin
 from neuroroute.database.preflight import verify_ca_certificate, verify_client_tls
 from neuroroute.security.policy import AccessDenied
+
+
+logger = logging.getLogger(__name__)
+
+
+def _mcp_startup_failure(event: str) -> RuntimeError:
+    logger.error("MCP database initialization failed", extra={"event": event})
+    return RuntimeError(event)
 
 
 class Persistence(BaseSettings):
@@ -74,10 +84,12 @@ def load_mcp_database() -> McpDatabase | None:
     try:
         return McpDatabase()
     except ValidationError as exc:
-        errors = exc.errors()
+        errors = exc.errors(include_input=False, include_context=False)
         if errors and all(e.get("type") == "missing" and e.get("loc") == ("database_url",) for e in errors):
             return None
-        raise
+        raise _mcp_startup_failure("mcp_database_invalid_config") from None
+    except SettingsError:
+        raise _mcp_startup_failure("mcp_database_invalid_config") from None
 
 
 async def one(db, query, params=()):
@@ -90,36 +102,54 @@ async def pool(config, role, *, read_only: bool = False):
     url = config.checkpoint_database_url if checkpoint else config.database_url
     path = "nr_checkpoints,pg_temp" if checkpoint else "pg_catalog,pg_temp"
     options = f"-c search_path={path} -c statement_timeout=10000 -c lock_timeout=3000"
-    ssl_root_cert = verify_ca_certificate(config.ssl_root_cert) if read_only else None
-    if read_only:
-        options += " -c default_transaction_read_only=on"
+    try:
+        ssl_root_cert = verify_ca_certificate(config.ssl_root_cert) if read_only else None
+    except (OSError, ValueError):
+        raise _mcp_startup_failure("mcp_database_ca_failed") from None
     tls_kwargs = {"sslrootcert": str(ssl_root_cert)} if ssl_root_cert is not None else {}
 
     async def check(db):
-        if ssl_root_cert is not None:
-            verify_client_tls(db, ssl_root_cert)
-            if await one(db, "show default_transaction_read_only") != {
-                "default_transaction_read_only": "on"
-            }:
-                raise RuntimeError("Database session is not read-only by default")
-        row = await one(
-            db,
-            """select current_user as name,
-            rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication
-            or exists(select from pg_auth_members where member=r.oid)
-            or exists(select from pg_class where relowner=r.oid) as unsafe
-            from pg_roles r where rolname=current_user""",
-        )
-        if row["name"] != role or row["unsafe"]:
-            raise RuntimeError("Unsafe database role")
-        if not checkpoint:
+        event = "mcp_database_tls_failed"
+        try:
+            if ssl_root_cert is not None:
+                verify_client_tls(db, ssl_root_cert)
+                event = "mcp_database_read_only_failed"
+                # Session poolers can drop this startup option. Apply it on the
+                # autocommit connection before any checkout or transaction.
+                await db.execute("SET SESSION default_transaction_read_only = on")
+                flags = await one(
+                    db,
+                    """select current_setting('default_transaction_read_only') as session_default,
+                              current_setting('transaction_read_only') as effective_mode""",
+                )
+                if flags != {"session_default": "on", "effective_mode": "on"}:
+                    raise RuntimeError("Database session is not read-only")
+            event = "mcp_database_role_failed"
             row = await one(
                 db,
-                """select count(*) as n, bool_and(relrowsecurity and relforcerowsecurity)
-                as safe from pg_class where relnamespace='nr'::regnamespace and relkind='r'""",
+                """select current_user as name,
+                rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication
+                or exists(select from pg_auth_members where member=r.oid)
+                or exists(select from pg_class where relowner=r.oid) as unsafe
+                from pg_roles r where rolname=current_user""",
             )
-            if row != {"n": 11, "safe": True}:
-                raise RuntimeError("Missing ownership controls")
+            if row is None or row["name"] != role or row["unsafe"]:
+                raise RuntimeError("Unsafe database role")
+            if not checkpoint:
+                event = "mcp_database_rls_failed"
+                row = await one(
+                    db,
+                    """select count(*) as n, bool_and(relrowsecurity and relforcerowsecurity)
+                    as safe from pg_class where relnamespace='nr'::regnamespace and relkind='r'""",
+                )
+                if row != {"n": 11, "safe": True}:
+                    raise RuntimeError("Missing ownership controls")
+        except (Error, OSError, RuntimeError, ValueError):
+            if not read_only:
+                raise
+            with suppress(Error, OSError):
+                await db.close()
+            raise _mcp_startup_failure(event) from None
 
     async with AsyncConnectionPool(
         url.get_secret_value(),
@@ -140,14 +170,21 @@ async def pool(config, role, *, read_only: bool = False):
         configure=check,
         check=AsyncConnectionPool.check_connection,
     ) as connections:
-        await connections.wait(timeout=12)
+        try:
+            await connections.wait(timeout=12)
+        except PoolTimeout:
+            if not read_only:
+                raise
+            raise _mcp_startup_failure("mcp_database_pool_not_ready") from None
         yield connections
 
 
 @asynccontextmanager
 async def mcp_database_pool(cfg: McpDatabase | None = None):
     """Use the existing RLS-constrained web login with read-only pool sessions."""
-    cfg = cfg or McpDatabase()
+    cfg = cfg or load_mcp_database()
+    if cfg is None:
+        raise _mcp_startup_failure("mcp_database_invalid_config")
     async with pool(cfg, "nr_web", read_only=True) as connections:
         yield connections
 

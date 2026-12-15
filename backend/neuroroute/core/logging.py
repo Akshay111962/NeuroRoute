@@ -6,7 +6,18 @@ from datetime import datetime, timezone
 class JsonFormatter(logging.Formatter):
     """Emit known event names. Free-form messages and tracebacks may contain input."""
 
-    events = {"application_started", "application_stopped", "unhandled_error"}
+    events = {
+        "application_started",
+        "application_stopped",
+        "unhandled_error",
+        "mcp_database_invalid_config",
+        "mcp_database_ca_failed",
+        "mcp_database_tls_failed",
+        "mcp_database_read_only_failed",
+        "mcp_database_role_failed",
+        "mcp_database_rls_failed",
+        "mcp_database_pool_not_ready",
+    }
 
     def format(self, record: logging.LogRecord) -> str:
         event = getattr(record, "event", None)
