@@ -1,13 +1,15 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from neuroroute.core.config import trusted_origin
+from neuroroute.database.preflight import verify_ca_certificate, verify_client_tls
 from neuroroute.security.policy import AccessDenied
 
 
@@ -45,17 +47,61 @@ class Persistence(BaseSettings):
         return self
 
 
+class McpDatabase(BaseSettings):
+    """Minimal PostgreSQL settings for read-only remote MCP access (no Storage/checkpoint secrets)."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+    database_url: SecretStr = Field(min_length=1)
+    database_pool_min_size: int = Field(1, ge=1)
+    database_pool_max_size: int = Field(2, ge=1, le=16)
+    database_ssl_mode: Literal["verify-full"] = "verify-full"
+    ssl_root_cert: Path | None = Field(None, validation_alias="PGSSLROOTCERT")
+
+    @model_validator(mode="after")
+    def validate_database(self):
+        if self.database_pool_min_size > self.database_pool_max_size:
+            raise ValueError("Invalid pool bounds")
+        url = urlsplit(self.database_url.get_secret_value())
+        if url.scheme != "postgresql" or not url.hostname or url.query or url.fragment:
+            raise ValueError("Expected a direct PostgreSQL URL")
+        if self.ssl_root_cert is None:
+            raise ValueError("PGSSLROOTCERT is required for the MCP database")
+        return self
+
+
+def load_mcp_database() -> McpDatabase | None:
+    """Return McpDatabase when DATABASE_URL is configured; raise on invalid DB config."""
+    try:
+        return McpDatabase()
+    except ValidationError as exc:
+        errors = exc.errors()
+        if errors and all(e.get("type") == "missing" and e.get("loc") == ("database_url",) for e in errors):
+            return None
+        raise
+
+
 async def one(db, query, params=()):
     return await (await db.execute(query, params)).fetchone()
 
 
 @asynccontextmanager
-async def pool(config, role):
+async def pool(config, role, *, read_only: bool = False):
     checkpoint = role == "nr_checkpoint"
     url = config.checkpoint_database_url if checkpoint else config.database_url
     path = "nr_checkpoints,pg_temp" if checkpoint else "pg_catalog,pg_temp"
+    options = f"-c search_path={path} -c statement_timeout=10000 -c lock_timeout=3000"
+    ssl_root_cert = verify_ca_certificate(config.ssl_root_cert) if read_only else None
+    if read_only:
+        options += " -c default_transaction_read_only=on"
+    tls_kwargs = {"sslrootcert": str(ssl_root_cert)} if ssl_root_cert is not None else {}
 
     async def check(db):
+        if ssl_root_cert is not None:
+            verify_client_tls(db, ssl_root_cert)
+            if await one(db, "show default_transaction_read_only") != {
+                "default_transaction_read_only": "on"
+            }:
+                raise RuntimeError("Database session is not read-only by default")
         row = await one(
             db,
             """select current_user as name,
@@ -88,7 +134,8 @@ async def pool(config, role):
             connect_timeout=5,
             sslmode=config.database_ssl_mode,
             gssencmode="disable",
-            options=f"-c search_path={path} -c statement_timeout=10000 -c lock_timeout=3000",
+            options=options,
+            **tls_kwargs,
         ),
         configure=check,
         check=AsyncConnectionPool.check_connection,
@@ -98,9 +145,19 @@ async def pool(config, role):
 
 
 @asynccontextmanager
-async def owned(connections, principal):
+async def mcp_database_pool(cfg: McpDatabase | None = None):
+    """Use the existing RLS-constrained web login with read-only pool sessions."""
+    cfg = cfg or McpDatabase()
+    async with pool(cfg, "nr_web", read_only=True) as connections:
+        yield connections
+
+
+@asynccontextmanager
+async def owned(connections, principal, *, read_only: bool = False):
     identity = principal.issuer, principal.subject, principal.client_id
     async with connections.connection() as db, db.transaction():
+        if read_only:
+            await db.execute("SET TRANSACTION READ ONLY")
         row = await one(db, "select * from nr.resolve(%s,%s,%s)", identity)
         if row is None:
             raise AccessDenied

@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     )
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    host: Literal["127.0.0.1", "::1", "0.0.0.0"] = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
     auth_mode: Literal["local", "remote"] = "local"
     auth_issuer_url: str = ""
@@ -108,6 +109,12 @@ class Settings(BaseSettings):
             or self.auth_audience in (*clients, self.auth_issuer_url.rstrip("/") + "/userinfo")
         ):
             raise ValueError("Configure a distinct API audience")
+        return self
+
+    @model_validator(mode="after")
+    def require_remote_bind_auth(self):
+        if self.host == "0.0.0.0" and self.auth_mode != "remote":
+            raise ValueError("Public interface binding requires remote authentication")
         return self
 
     @model_validator(mode="after")

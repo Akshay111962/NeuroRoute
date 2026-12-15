@@ -5,6 +5,8 @@
 **Baseline Commit:** `9e10a79b15236825bc937a7e75765a172062106f` (with uncommitted local NR-026 + NR-027 changes preserved)  
 **Target Public Hosting Selected:** Render Free (service not yet created; no guessed hostname configured)
 
+See [NR-027A Render readiness](NR-027A-render-readiness.md) for the local startup verification, first deployment commands and approvals.
+
 ---
 
 ## 1. Current Scope & Honesty Boundary

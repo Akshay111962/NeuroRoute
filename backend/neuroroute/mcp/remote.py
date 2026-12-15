@@ -16,6 +16,8 @@ from mcp.server.transport_security import (
     TransportSecuritySettings,
 )
 from pydantic import AnyHttpUrl
+import psycopg
+from psycopg_pool import PoolTimeout
 from starlette.authentication import AuthCredentials, AuthenticationBackend, AuthenticationError
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.authentication import AuthenticationMiddleware
@@ -362,12 +364,14 @@ def create_remote_mcp_server(app, settings: Settings, policy: AuthorizationPolic
     async def neuroroute_get_workflow_status(workflow_id: UUID) -> dict[str, Any]:
         """Read sanitized workflow status and validation summary without invoice field disclosure."""
         principal = _require_tool_principal(policy, "workflow:read")
-        services = getattr(app.state, "services", None)
-        if not services:
+        connections = getattr(app.state, "mcp_db", None)
+        if connections is None:
+            services = getattr(app.state, "services", None)
+            connections = services[1] if services else None
+        if connections is None:
             raise AdapterError("SERVICE_UNAVAILABLE")
-        connections = services[1]
         try:
-            async with owned(connections, principal) as db:
+            async with owned(connections, principal, read_only=True) as db:
                 row = await one(
                     db,
                     """select id, status, stage, execution, decision
@@ -376,6 +380,8 @@ def create_remote_mcp_server(app, settings: Settings, policy: AuthorizationPolic
                 )
         except AccessDenied:
             raise AdapterError("NOT_FOUND_OR_DENIED") from None
+        except (psycopg.Error, PoolTimeout, TimeoutError, OSError):
+            raise AdapterError("SERVICE_UNAVAILABLE") from None
         if row is None:
             raise AdapterError("NOT_FOUND_OR_DENIED")
         return _sanitize_workflow_row(row, workflow_id)
