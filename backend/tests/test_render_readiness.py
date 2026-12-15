@@ -258,6 +258,7 @@ async def test_workflow_status_with_uploads_disabled_lifecycle_and_negative_case
                 self.tenant = params[3]
                 return FakeResult(None)
             if "from nr.workflows" in query:
+                assert "(tenant_id, owner_id) in (select * from nr.context())" in query
                 wid = params[0]
                 if self.tenant == "t-1" and wid == wf_owner:
                     return FakeResult(

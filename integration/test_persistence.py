@@ -595,6 +595,215 @@ def test_owner_and_replay(cluster):
     run(exercise())
 
 
+def test_nr028_remote_mcp_workflow_ownership(cluster, monkeypatch):
+    """Exercise authenticated MCP and the runtime pool against disposable PostgreSQL."""
+    import time
+    from functools import partial
+    from hashlib import sha256
+
+    import httpx2
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+    from psycopg.types.json import Jsonb
+
+    from neuroroute.database import pool as database
+
+    db, dsn = cluster
+    a, tenant_a, owner_a = provision(db)
+    b, _, owner_b = provision(db, tenant_a)
+    c, tenant_c, owner_c = provision(db)
+    db.execute("insert into nr.memberships values(%s,%s,'member')", (tenant_c, owner_a))
+    db.execute(
+        "insert into nr.connected_clients values(%s,%s,'secondary')", (tenant_c, owner_a)
+    )
+    db.execute(
+        "insert into nr.connected_clients values(%s,%s,'ambiguous'),(%s,%s,'ambiguous')",
+        (tenant_a, owner_a, tenant_c, owner_a),
+    )
+
+    private_value = "synthetic-invoice-value-nr028"
+
+    def workflow(principal, tenant, owner):
+        upload, document, version, wid = (uuid4() for _ in range(4))
+        execution = Jsonb({"result": {
+            "invoice": {"fields": {"invoice_number": {"value": private_value}}},
+            "validation": {"overall_status": "VERIFIED"},
+        }})
+        db.execute(
+            """insert into nr.upload_intents
+            (id,tenant_id,owner_id,issuer,subject,client_id,token_hash,expires_at,state,object_key)
+            values(%s,%s,%s,%s,%s,%s,%s,now(),'completed',%s)""",
+            (
+                upload, tenant, owner, principal.issuer,
+                principal.subject, principal.client_id, bytes(32), version,
+            ),
+        )
+        db.execute(
+            """insert into nr.documents
+            (id,tenant_id,owner_id,upload_id,version,digest,size,retain_until)
+            values(%s,%s,%s,%s,%s,%s,1,now()+interval '1 day')""",
+            (document, tenant, owner, upload, version, bytes(32)),
+        )
+        db.execute(
+            """insert into nr.workflows
+            (id,tenant_id,owner_id,document_id,version,status,stage,execution)
+            values(%s,%s,%s,%s,%s,'COMPLETED','finished',%s)""",
+            (wid, tenant, owner, document, version, execution),
+        )
+        return wid
+
+    own = workflow(a, tenant_a, owner_a)
+    same_tenant = workflow(b, tenant_a, owner_b)
+    other_tenant = workflow(c, tenant_c, owner_c)
+    other_tenant_same_owner = workflow(replace(a, client_id="secondary"), tenant_c, owner_a)
+    unknown = uuid4()
+    resource = "https://mcp.test/mcp"
+    settings = Settings(
+        _env_file=None,
+        auth_mode="remote",
+        auth_issuer_url=a.issuer,
+        auth_jwks_url=a.issuer + "keys",
+        auth_allowed_client_ids=("demo", "unlinked", "ambiguous"),
+        auth_audience="https://mcp.test/api",
+        remote_mcp_enabled=True,
+        remote_mcp_resource_uri=resource,
+        remote_mcp_allowed_hosts=("mcp.test",),
+        remote_uploads_enabled=False,
+    )
+    ca = Path(os.environ["PGSSLROOTCERT"])
+    cfg = database.McpDatabase(
+        _env_file=None, database_url=dsn("nr_web"), PGSSLROOTCERT=ca,
+        database_pool_min_size=1, database_pool_max_size=1, database_ssl_mode="verify-full",
+    )
+    # Substitute only the CA pin. Retain the real TLS, role and RLS checks.
+    pin = sha256(ca.read_bytes()).hexdigest()
+    monkeypatch.setattr(
+        database, "verify_ca_certificate", partial(database.verify_ca_certificate, expected_sha256=pin),
+    )
+    monkeypatch.setattr(
+        database, "verify_client_tls", partial(database.verify_client_tls, expected_sha256=pin),
+    )
+    monkeypatch.setattr(database, "load_mcp_database", lambda: cfg)
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    wrong_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    jwk = dict(
+        json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key())), kid="nr028", use="sig", alg="RS256",
+    )
+
+    def jwks(request):
+        assert str(request.url) == settings.auth_jwks_url
+        return httpx.Response(200, json={"keys": [jwk]})
+
+    monkeypatch.setattr(
+        "neuroroute.main.AsyncClient",
+        lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(jwks), **kwargs),
+    )
+
+    def token(signing_key=key, **overrides):
+        now = int(time.time())
+        claims = dict(
+            iss=a.issuer, aud=resource, sub=a.subject, client_id=a.client_id,
+            iat=now-120, exp=now+600, jti=str(uuid4()), scope="workflow:read",
+        )
+        return jwt.encode(
+            claims | overrides, signing_key, algorithm="RS256", headers={"kid": "nr028", "typ": "at+jwt"},
+        )
+
+    @asynccontextmanager
+    async def session(app, credential):
+        async with (
+            httpx2.AsyncClient(
+                transport=httpx2.ASGITransport(app), base_url="https://mcp.test",
+                headers={"Authorization": f"Bearer {credential}"},
+            ) as http,
+            streamable_http_client(resource, http_client=http) as streams,
+            ClientSession(*streams) as client,
+        ):
+            await client.initialize()
+            yield client
+
+    async def status(client, wid):
+        return await client.call_tool("neuroroute_get_workflow_status", {"workflow_id": str(wid)})
+
+    async def exercise():
+        app = create_app(settings)
+        async with app.router.lifespan_context(app):
+            assert not hasattr(app.state, "services")
+            pool = app.state.mcp_db
+            # Exercise RLS without the MCP query's additional owner/tenant filter.
+            async with owned(pool, a, read_only=True) as conn:
+                assert await one(conn, "show transaction_read_only") == {"transaction_read_only": "on"}
+                rows = await conn.execute(
+                    "select id from nr.workflows where id=any(%s)",
+                    ([own, same_tenant, other_tenant, other_tenant_same_owner],),
+                )
+                assert await rows.fetchall() == [{"id": own}]
+
+            async with session(app, token()) as client:
+                ok = await status(client, own)
+                assert not ok.is_error
+                assert ok.structured_content["workflow_id"] == str(own)
+                assert ok.structured_content["workflow_status"] == "COMPLETED"
+                assert ok.structured_content["validation_status"] == "VERIFIED"
+                assert "fields" not in ok.structured_content and private_value not in str(ok)
+                nonexistent = await status(client, unknown)
+                assert nonexistent.is_error and "NOT_FOUND_OR_DENIED" in str(nonexistent)
+                for wid in (same_tenant, other_tenant, other_tenant_same_owner):
+                    denied = await status(client, wid)
+                    assert denied.is_error and denied.content == nonexistent.content
+                    assert denied.structured_content == nonexistent.structured_content
+                malformed = await status(client, "not-a-workflow-uuid")
+                assert malformed.is_error and "not-a-workflow-uuid" not in str(malformed)
+
+            for principal, wid in ((b, same_tenant), (c, other_tenant)):
+                async with session(app, token(sub=principal.subject)) as client:
+                    assert not (await status(client, wid)).is_error
+                    assert (await status(client, own)).is_error
+            for credential in (
+                token(sub="auth0|unprovisioned"), token(client_id="unlinked"), token(client_id="ambiguous"),
+            ):
+                async with session(app, credential) as client:
+                    denied = await status(client, own)
+                    assert denied.is_error and denied.content == nonexistent.content
+            async with session(app, token(scope="service:read")) as client:
+                denied = await status(client, own)
+                assert denied.is_error and "INSUFFICIENT_SCOPE" in str(denied)
+
+            # Check authenticators before any tool dispatch using the same HTTP endpoint.
+            async with httpx2.AsyncClient(
+                transport=httpx2.ASGITransport(app), base_url="https://mcp.test",
+                headers={"Accept": "application/json, text/event-stream"},
+            ) as http:
+                for credential, expected in (
+                    (None, 401),
+                    (token(wrong_key), 401),
+                    (token(iss="https://different-issuer.test/"), 401),
+                    (token(aud=settings.auth_audience), 401),
+                    (token(exp=int(time.time())-60), 401),
+                    (token(client_id="unapproved"), 403),
+                ):
+                    headers = {} if credential is None else {"Authorization": f"Bearer {credential}"}
+                    response = await http.post("/mcp", headers=headers, json={
+                        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                        "params": {"name": "neuroroute_get_workflow_status", "arguments": {"workflow_id": str(own)}},
+                    })
+                    assert response.status_code == expected
+                    assert str(own) not in response.text and private_value not in response.text
+                assert (await http.post("/api/v1/uploads")).status_code == 404
+                assert (await http.post("/api/v1/inference")).status_code == 404
+
+            # The one-connection pool has served several owners. No identity survives checkout.
+            async with pool.connection() as conn:
+                assert await one(conn, "select * from nr.context()") is None
+                assert await one(conn, "select id from nr.workflows where id=%s", (own,)) is None
+        assert not hasattr(app.state, "mcp_db")
+
+    run(exercise())
+
+
 @pytest.mark.parametrize("uncertain", [False, True])
 def test_restart(cluster, monkeypatch, uncertain):
     calls = []
