@@ -22,6 +22,7 @@ from pydantic import ValidationError
 
 from neuroroute.__main__ import main as cli_main
 from neuroroute.core.config import Settings
+from neuroroute.core.logging import JsonFormatter
 from neuroroute.database import pool as database
 from neuroroute.database.pool import McpDatabase, load_mcp_database, mcp_database_pool
 from neuroroute.main import create_app
@@ -109,7 +110,7 @@ def test_mcp_database_requires_only_postgres_settings_and_explicit_ca(monkeypatc
     assert load_mcp_database() is None
 
     monkeypatch.setenv("DATABASE_URL", SECRET_DSN)
-    with pytest.raises(ValidationError, match="PGSSLROOTCERT"):
+    with pytest.raises(RuntimeError, match="^mcp_database_invalid_config$"):
         load_mcp_database()
     cert = tmp_path / "root.crt"
     monkeypatch.setenv("PGSSLROOTCERT", str(cert))
@@ -121,21 +122,33 @@ def test_mcp_database_requires_only_postgres_settings_and_explicit_ca(monkeypatc
 
     with monkeypatch.context() as env:
         env.setenv("DATABASE_SSL_MODE", "require")
-        with pytest.raises(ValidationError, match="verify-full"):
+        with pytest.raises(RuntimeError, match="^mcp_database_invalid_config$"):
             load_mcp_database()
 
     # Libpq options are passed separately from the DSN.
     monkeypatch.setenv("DATABASE_URL", f"{SECRET_DSN}?sslmode=disable")
-    with pytest.raises(ValidationError):
+    with pytest.raises(RuntimeError, match="^mcp_database_invalid_config$"):
         load_mcp_database()
     monkeypatch.setenv("DATABASE_URL", "http://bad.example/db")
-    with pytest.raises(ValidationError):
+    with pytest.raises(RuntimeError, match="^mcp_database_invalid_config$"):
         load_mcp_database()
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("configuration", ["valid", "wrong-ca", "no-tls", "read-write", "unsafe-role"])
-async def test_read_only_pool_checks_connection_and_closes(monkeypatch, tmp_path, configuration):
+@pytest.mark.parametrize(("configuration", "failure"), [
+    ("valid", None),
+    ("wrong-ca", "mcp_database_ca_failed"),
+    ("no-tls", "mcp_database_tls_failed"),
+    ("set-rejected", "mcp_database_read_only_failed"),
+    ("set-ignored", "mcp_database_read_only_failed"),
+    ("effective-read-write", "mcp_database_read_only_failed"),
+    ("unsafe-role", "mcp_database_role_failed"),
+    ("missing-rls", "mcp_database_rls_failed"),
+    ("timeout", "mcp_database_pool_not_ready"),
+])
+async def test_read_only_pool_checks_connection_and_closes(
+    monkeypatch, tmp_path, caplog, configuration, failure,
+):
     monkeypatch.chdir(tmp_path)
     cert = tmp_path / "root.crt"
     ca_fixture = b"synthetic CA fixture"
@@ -151,21 +164,43 @@ async def test_read_only_pool_checks_connection_and_closes(monkeypatch, tmp_path
     monkeypatch.setenv("PGSSLROOTCERT", str(cert))
     monkeypatch.delenv("DATABASE_SSL_MODE", raising=False)
     captured = {}
+    opened = []
 
-    async def execute(query, params):
-        if "show default_transaction_read_only" in query:
-            row = {"default_transaction_read_only": "off" if configuration == "read-write" else "on"}
-        elif "pg_roles" in query:
-            row = {"name": "nr_web", "unsafe": configuration == "unsafe-role"}
-        elif "relforcerowsecurity" in query:
-            row = {"n": 11, "safe": True}
-        else:
-            raise AssertionError("Unexpected connection validation query")
+    class FakeConnection:
+        def __init__(self, kwargs):
+            self.session_default = "off"
+            self.closed = False
+            self.queries = []
+            self.pgconn = SimpleNamespace(ssl_in_use=configuration != "no-tls")
+            self.info = SimpleNamespace(get_parameters=lambda: kwargs)
 
-        async def fetchone():
-            return row
+        async def execute(self, query, params=()):
+            self.queries.append(query)
+            if query == "SET SESSION default_transaction_read_only = on":
+                if configuration == "set-rejected":
+                    raise psycopg.OperationalError(SECRET_DSN)
+                if configuration != "set-ignored":
+                    self.session_default = "on"
+                return
+            if "current_setting('default_transaction_read_only')" in query:
+                row = {
+                    "session_default": self.session_default,
+                    "effective_mode": "off" if configuration == "effective-read-write" else self.session_default,
+                }
+            elif "pg_roles" in query:
+                row = {"name": "nr_web", "unsafe": configuration == "unsafe-role"}
+            elif "relforcerowsecurity" in query:
+                row = {"n": 11, "safe": configuration != "missing-rls"}
+            else:
+                raise AssertionError("Unexpected connection validation query")
 
-        return SimpleNamespace(fetchone=fetchone)
+            async def fetchone():
+                return row
+
+            return SimpleNamespace(fetchone=fetchone)
+
+        async def close(self):
+            self.closed = True
 
     class FakeAsyncPool:
         check_connection = staticmethod(lambda conn: None)
@@ -184,39 +219,46 @@ async def test_read_only_pool_checks_connection_and_closes(monkeypatch, tmp_path
 
         async def wait(self, timeout=None):
             captured["waited"] = timeout
-            await captured["kwargs"]["configure"](SimpleNamespace(
-                pgconn=SimpleNamespace(ssl_in_use=configuration != "no-tls"),
-                info=SimpleNamespace(get_parameters=lambda: captured["kwargs"]["kwargs"]),
-                execute=execute,
-            ))
+            if configuration == "timeout":
+                raise PoolTimeout(SECRET_DSN)
+            for _ in range(2):
+                connection = FakeConnection(captured["kwargs"]["kwargs"])
+                opened.append(connection)
+                await captured["kwargs"]["configure"](connection)
 
     monkeypatch.setattr("neuroroute.database.pool.AsyncConnectionPool", FakeAsyncPool)
     cfg = load_mcp_database()
-    if configuration == "wrong-ca":
-        with pytest.raises(ValueError, match="CA checksum"):
+    if failure:
+        with pytest.raises(RuntimeError, match=f"^{failure}$") as error:
             async with mcp_database_pool(cfg):
-                pytest.fail("A mismatched CA reached the pool")
-        assert not captured
-        return
-    if configuration != "valid":
-        error, message = {
-            "no-tls": (ValueError, "Client TLS is not active"),
-            "read-write": (RuntimeError, "not read-only"),
-            "unsafe-role": (RuntimeError, "Unsafe database role"),
-        }[configuration]
-        with pytest.raises(error, match=message):
-            async with mcp_database_pool(cfg):
-                pytest.fail("An unsafe database connection was yielded")
-        assert captured["closed"]
+                pytest.fail("A failed connection reached the pool")
+        assert error.value.__suppress_context__
+        assert all(conn.closed for conn in opened)
+        if configuration == "no-tls":
+            assert not opened[0].queries
+        if configuration == "wrong-ca":
+            assert not captured
+        else:
+            assert captured["closed"]
+        event, = caplog.records
+        result = JsonFormatter().format(event)
+        assert json.loads(result)["event"] == failure
+        assert SECRET_DSN not in str(error.value) and SECRET_DSN not in result
         return
     async with mcp_database_pool(cfg) as conn_pool:
         assert conn_pool is not None
         assert captured["closed"] is False
+        assert len(opened) == 2
+        for conn in opened:
+            assert conn.queries[0] == "SET SESSION default_transaction_read_only = on"
+            assert "current_setting('transaction_read_only')" in conn.queries[1]
+            assert conn.session_default == "on"
     assert captured["closed"] is True
     assert captured["kwargs"]["max_size"] == 2
     assert captured["kwargs"]["kwargs"]["sslmode"] == "verify-full"
     assert captured["kwargs"]["kwargs"]["sslrootcert"] == str(cert.resolve())
-    assert "default_transaction_read_only=on" in captured["kwargs"]["kwargs"]["options"]
+    assert captured["kwargs"]["kwargs"]["autocommit"] is True
+    assert "default_transaction_read_only" not in captured["kwargs"]["kwargs"]["options"]
     assert "search_path=pg_catalog,pg_temp" in captured["kwargs"]["kwargs"]["options"]
 
 

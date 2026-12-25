@@ -797,6 +797,8 @@ def test_nr028_remote_mcp_workflow_ownership(cluster, monkeypatch):
 
             # The one-connection pool has served several owners. No identity survives checkout.
             async with pool.connection() as conn:
+                assert await one(conn, "show default_transaction_read_only") == {"default_transaction_read_only": "on"}
+                assert await one(conn, "show transaction_read_only") == {"transaction_read_only": "on"}
                 assert await one(conn, "select * from nr.context()") is None
                 assert await one(conn, "select id from nr.workflows where id=%s", (own,)) is None
         assert not hasattr(app.state, "mcp_db")
